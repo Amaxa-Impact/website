@@ -3,7 +3,7 @@
 import { memo } from "react";
 import Link from "next/link";
 import { useAuthContext } from "@/lib/auth/auth-context";
-import { LogOut, Settings, Shield, User } from "lucide-react";
+import { LogOut, Shield } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@amaxa/ui/avatar";
 import {
@@ -55,9 +55,7 @@ export const ProfileDropdown = memo(function ProfileDropdown() {
         <DropdownMenuGroup>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
-              <p className="text-sm leading-none font-medium">
-                {displayName}
-              </p>
+              <p className="text-sm leading-none font-medium">{displayName}</p>
               <p className="text-muted-foreground text-xs leading-none">
                 {user.email}
               </p>
@@ -65,23 +63,19 @@ export const ProfileDropdown = memo(function ProfileDropdown() {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href="/settings" />}>
-            <User className="mr-2 h-4 w-4" />
-            Profile
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/settings" />}>
-            <Settings className="mr-2 h-4 w-4" />
-            Settings
-          </DropdownMenuItem>
-          {isAdmin && (
-            <DropdownMenuItem render={<Link href="/admin" />}>
-              <Shield className="mr-2 h-4 w-4" />
-              Admin
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
+        {/* Profile and Settings pointed at /settings, which has no page. They
+            come back when an account page exists. */}
+        {isAdmin && (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link href="/workspaces" />}>
+                <Shield className="mr-2 h-4 w-4" />
+                Admin
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem render={<Link href="/sign-out" />}>
           <LogOut className="mr-2 h-4 w-4" />
           Sign out

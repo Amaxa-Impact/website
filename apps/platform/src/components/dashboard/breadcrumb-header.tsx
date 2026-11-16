@@ -61,9 +61,7 @@ export function BreadcrumbHeader() {
             <BreadcrumbItem>
               <BreadcrumbLink
                 render={
-                  <Link
-                    href={`/workspace/${workspace.slug}/project/${projectId}`}
-                  />
+                  <Link href={`/${workspace.slug}/project/${projectId}`} />
                 }
               >
                 {project.name || "No Project Found"}

@@ -119,7 +119,7 @@ function AdminView({
             <p className="text-muted-foreground">
               Manage projects in the{" "}
               <Link
-                href="/admin/projects"
+                href={`/${workspaceSlug}/admin/projects`}
                 className="text-primary hover:underline"
               >
                 Admin Dashboard
@@ -142,7 +142,11 @@ function MemberView({
   workspaceSlug: string;
 }) {
   const projects = useQuery(api.projects.listForUser, {});
-  const userProjects = projects ?? [];
+  // listForUser spans every workspace the user belongs to; keep only this
+  // one, as the sidebar does, so cards never link under the wrong workspace.
+  const userProjects = (projects ?? []).filter(
+    (project) => project.workspaceId === workspace.id,
+  );
 
   return (
     <div className="flex min-h-screen flex-col">

@@ -16,6 +16,8 @@ import {
 import { cn } from "@amaxa/ui";
 import { buttonVariants } from "@amaxa/ui/button";
 
+import { useAuthContext } from "~/lib/auth/auth-context";
+
 interface NavTabProps {
   href: string;
   isActive: boolean;
@@ -42,7 +44,11 @@ function NavTab({ href, isActive, icon, children }: NavTabProps) {
 
 export function WorkspaceNav() {
   const { workspace } = useWorkspace();
+  const { isAdmin: isSiteAdmin } = useAuthContext();
   const pathname = usePathname();
+  // /workspaces is site-admin only, so workspace admins go back to their own
+  // workspace instead.
+  const backHref = isSiteAdmin ? "/workspaces" : `/${workspace.slug}`;
 
   const activeTab = useMemo(() => {
     if (pathname.includes("/settings")) return "settings";
@@ -58,7 +64,7 @@ export function WorkspaceNav() {
     <nav className="border-border bg-background/95 sticky top-0 z-50 border-b backdrop-blur-sm">
       <div className="mx-auto flex max-w-5xl items-center gap-4 px-6 py-2">
         <Link
-          href="/workspaces"
+          href={backHref}
           className={cn(
             buttonVariants({ variant: "ghost", size: "sm" }),
             "group text-muted-foreground hover:text-foreground gap-1.5",
