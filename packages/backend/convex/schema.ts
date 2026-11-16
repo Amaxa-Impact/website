@@ -12,6 +12,7 @@ import {
   quizQuestionValidator,
   trackValidator,
 } from "./mentorPortal/validators";
+import { bufferMethodValidator } from "./taskFields";
 
 export default defineSchema({
   siteUser: defineTable({
@@ -93,7 +94,40 @@ export default defineSchema({
         confirmedBy: v.string(),
       }),
     ),
-  }).index("by_workspaceId", ["workspaceId"]),
+    // The program this team belongs to. Optional only so existing projects
+    // load before the backfill runs; new projects always get one.
+    programId: v.optional(v.id("programs")),
+  })
+    .index("by_workspaceId", ["workspaceId"])
+    .index("by_programId", ["programId"]),
+
+  // A course or cohort an organization (workspace) runs. Its teams are the
+  // projects that point at it. Settings are all optional and fall back to the
+  // defaults in programFields.ts.
+  programs: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    description: v.optional(v.string()),
+    status: v.union(v.literal("active"), v.literal("archived")),
+    startDate: v.optional(v.string()),
+    endDate: v.optional(v.string()),
+    settings: v.optional(
+      v.object({
+        defaultTemplateId: v.optional(v.id("projectTemplates")),
+        bufferMethod: v.optional(bufferMethodValidator),
+        safeRatio: v.optional(v.number()),
+        mentorPortalEnabled: v.optional(v.boolean()),
+        coachLabel: v.optional(v.string()),
+        memberLabel: v.optional(v.string()),
+      }),
+    ),
+    // Set on the program created for projects that existed before programs.
+    isDefault: v.optional(v.boolean()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_workspaceId", ["workspaceId"])
+    .index("by_workspaceId_and_status", ["workspaceId", "status"]),
 
   workstreams: defineTable({
     projectId: v.id("projects"),

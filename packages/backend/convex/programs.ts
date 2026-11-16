@@ -1,0 +1,247 @@
+import { ConvexError, v } from "convex/values";
+
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
+import { workspaceMutation, workspaceQuery } from "./custom";
+import { getEffectiveWorkspaceRole, requireAuth } from "./permissions";
+import {
+  assertValidProgramDates,
+  assertValidProgramName,
+  assertValidProgramSettings,
+  nonBlank,
+  normalizeProgramSettings,
+  programSettingsValidator,
+  programStatusValidator,
+  resolveProgramSettings,
+} from "./programFields";
+
+const programDocValidator = v.object({
+  _id: v.id("programs"),
+  _creationTime: v.number(),
+  workspaceId: v.id("workspaces"),
+  name: v.string(),
+  description: v.optional(v.string()),
+  status: programStatusValidator,
+  startDate: v.optional(v.string()),
+  endDate: v.optional(v.string()),
+  settings: v.optional(programSettingsValidator),
+  isDefault: v.optional(v.boolean()),
+  createdBy: v.string(),
+  createdAt: v.number(),
+});
+
+/** Settings with every default filled in, for screens that show the result. */
+const resolvedSettingsValidator = v.object({
+  defaultTemplateId: v.optional(v.id("projectTemplates")),
+  bufferMethod: v.union(v.literal("half"), v.literal("rss")),
+  safeRatio: v.number(),
+  mentorPortalEnabled: v.boolean(),
+  coachLabel: v.string(),
+  memberLabel: v.string(),
+});
+
+const programSummaryValidator = v.object({
+  program: programDocValidator,
+  resolvedSettings: resolvedSettingsValidator,
+  // Each team is one project, so this is also the number of projects.
+  teamCount: v.number(),
+});
+
+async function countTeams(
+  ctx: QueryCtx | MutationCtx,
+  programId: Id<"programs">,
+): Promise<number> {
+  const teams = await ctx.db
+    .query("projects")
+    .withIndex("by_programId", (q) => q.eq("programId", programId))
+    .collect();
+  return teams.length;
+}
+
+async function summarize(
+  ctx: QueryCtx | MutationCtx,
+  program: Doc<"programs">,
+) {
+  return {
+    program,
+    resolvedSettings: resolveProgramSettings(program.settings),
+    teamCount: await countTeams(ctx, program._id),
+  };
+}
+
+/**
+ * Programs are an admin view: only organization owners and admins, and site
+ * admins, may read or change them. Coaches and members never see this level.
+ */
+async function requireProgramAdmin(
+  ctx: QueryCtx | MutationCtx,
+  programId: Id<"programs">,
+) {
+  const userId = await requireAuth(ctx);
+  const program = await ctx.db.get(programId);
+  if (!program) {
+    throw new ConvexError("Program not found");
+  }
+  const role = await getEffectiveWorkspaceRole(
+    ctx,
+    userId,
+    program.workspaceId,
+  );
+  if (role !== "owner" && role !== "admin") {
+    throw new ConvexError("Only organization admins can manage programs");
+  }
+  return { userId, program };
+}
+
+/** Every program in an organization, newest last, with its team count. */
+export const listByWorkspace = workspaceQuery({
+  args: { workspaceSlug: v.string() },
+  role: "admin",
+  returns: v.array(programSummaryValidator),
+  handler: async (ctx) => {
+    const programs = await ctx.db
+      .query("programs")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", ctx.workspaceId))
+      .collect();
+    return await Promise.all(
+      programs.map((program) => summarize(ctx, program)),
+    );
+  },
+});
+
+export const get = query({
+  args: { programId: v.id("programs") },
+  returns: programSummaryValidator,
+  handler: async (ctx, args) => {
+    const { program } = await requireProgramAdmin(ctx, args.programId);
+    return await summarize(ctx, program);
+  },
+});
+
+export const create = workspaceMutation({
+  args: {
+    workspaceSlug: v.string(),
+    name: v.string(),
+    description: v.optional(v.string()),
+    startDate: v.optional(v.string()),
+    endDate: v.optional(v.string()),
+    settings: v.optional(programSettingsValidator),
+  },
+  role: "admin",
+  returns: v.id("programs"),
+  handler: async (ctx, args) => {
+    const name = assertValidProgramName(args.name);
+    assertValidProgramDates(args.startDate, args.endDate);
+    const settings = args.settings
+      ? normalizeProgramSettings(args.settings)
+      : undefined;
+    if (settings) {
+      await assertValidProgramSettings(ctx, settings, ctx.workspaceId);
+    }
+
+    return await ctx.db.insert("programs", {
+      workspaceId: ctx.workspaceId,
+      name,
+      description: nonBlank(args.description),
+      status: "active",
+      startDate: args.startDate,
+      endDate: args.endDate,
+      settings,
+      createdBy: ctx.userId,
+      createdAt: Date.now(),
+    });
+  },
+});
+
+/**
+ * Change a program. A field left out stays as it is; `null` clears the
+ * description or a date. `settings` replaces the whole settings object (send the
+ * full set you want), and an empty object resets everything to the defaults.
+ */
+export const update = mutation({
+  args: {
+    programId: v.id("programs"),
+    name: v.optional(v.string()),
+    description: v.optional(v.union(v.string(), v.null())),
+    status: v.optional(programStatusValidator),
+    startDate: v.optional(v.union(v.string(), v.null())),
+    endDate: v.optional(v.union(v.string(), v.null())),
+    settings: v.optional(programSettingsValidator),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { program } = await requireProgramAdmin(ctx, args.programId);
+
+    const startDate =
+      args.startDate === undefined
+        ? program.startDate
+        : (args.startDate ?? undefined);
+    const endDate =
+      args.endDate === undefined
+        ? program.endDate
+        : (args.endDate ?? undefined);
+    assertValidProgramDates(startDate, endDate);
+
+    const patch: Partial<Doc<"programs">> = {
+      startDate,
+      endDate,
+    };
+    if (args.name !== undefined) {
+      patch.name = assertValidProgramName(args.name);
+    }
+    if (args.description !== undefined) {
+      patch.description = nonBlank(args.description ?? undefined);
+    }
+    if (args.status !== undefined) {
+      patch.status = args.status;
+    }
+    if (args.settings !== undefined) {
+      const settings = normalizeProgramSettings(args.settings);
+      await assertValidProgramSettings(ctx, settings, program.workspaceId);
+      patch.settings = settings;
+    }
+
+    await ctx.db.patch(args.programId, patch);
+    return null;
+  },
+});
+
+/** Only an empty program can be deleted. Archive one that has teams. */
+export const remove = mutation({
+  args: { programId: v.id("programs") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireProgramAdmin(ctx, args.programId);
+    if ((await countTeams(ctx, args.programId)) > 0) {
+      throw new ConvexError(
+        "This program still has teams. Move them to another program or archive it instead.",
+      );
+    }
+    await ctx.db.delete(args.programId);
+    return null;
+  },
+});
+
+/** Put a team (project) in a program of the same organization. */
+export const assignProject = mutation({
+  args: { projectId: v.id("projects"), programId: v.id("programs") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { program } = await requireProgramAdmin(ctx, args.programId);
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      throw new ConvexError("Team not found");
+    }
+    if (project.workspaceId !== program.workspaceId) {
+      throw new ConvexError(
+        "A team can only move to a program in its own organization",
+      );
+    }
+    if (program.status === "archived") {
+      throw new ConvexError("This program is archived");
+    }
+    await ctx.db.patch(args.projectId, { programId: args.programId });
+    return null;
+  },
+});

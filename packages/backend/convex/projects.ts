@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 
+import type { MutationCtx } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import {
@@ -17,6 +18,10 @@ import {
   isSiteAdmin,
   requireAuth,
 } from "./permissions";
+import {
+  assertProgramInWorkspace,
+  getOrCreateDefaultProgram,
+} from "./programFields";
 import { assertIsoDate, bufferMethodValidator } from "./taskFields";
 
 /** Critical Chain v2 settings stored on a project (all optional). */
@@ -31,6 +36,7 @@ const projectCcpmFields = {
 /** Every stored project field queries hand back, including the commitment. */
 const projectDocFields = {
   ...projectCcpmFields,
+  programId: v.optional(v.id("programs")),
   commitment: v.optional(
     v.object({
       date: v.string(),
@@ -41,6 +47,27 @@ const projectDocFields = {
 };
 
 /**
+ * The program a new project joins: the one named, which must belong to the
+ * same organization and not be archived, or else the organization's default
+ * program. Every project therefore has a program from the day it is made.
+ */
+async function resolveProgramForNewProject(
+  ctx: MutationCtx,
+  workspaceId: Id<"workspaces">,
+  userId: string,
+  programId: Id<"programs"> | undefined,
+): Promise<Id<"programs">> {
+  if (programId === undefined) {
+    return await getOrCreateDefaultProgram(ctx, workspaceId, userId);
+  }
+  const program = await assertProgramInWorkspace(ctx, programId, workspaceId);
+  if (program.status === "archived") {
+    throw new ConvexError("This program is archived");
+  }
+  return programId;
+}
+
+/**
  * Create a new project
  */
 export const create = workspaceMutation({
@@ -48,16 +75,24 @@ export const create = workspaceMutation({
     workspaceSlug: v.string(),
     name: v.string(),
     description: v.string(),
+    programId: v.optional(v.id("programs")),
   },
   returns: v.id("projects"),
   role: "admin",
   handler: async (ctx, args) => {
     const { workspace, userId } = ctx;
+    const programId = await resolveProgramForNewProject(
+      ctx,
+      workspace._id,
+      userId,
+      args.programId,
+    );
 
     const projectId = await ctx.db.insert("projects", {
       name: args.name,
       description: args.description,
       workspaceId: workspace._id,
+      programId,
     });
 
     await ctx.db.insert("userToProject", {
@@ -80,11 +115,18 @@ export const createFromTemplate = workspaceMutation({
     templateId: v.id("projectTemplates"),
     name: v.string(),
     description: v.string(),
+    programId: v.optional(v.id("programs")),
   },
   returns: v.id("projects"),
   role: "admin",
   handler: async (ctx, args) => {
     const { workspace, userId } = ctx;
+    const programId = await resolveProgramForNewProject(
+      ctx,
+      workspace._id,
+      userId,
+      args.programId,
+    );
 
     const template = await ctx.db.get(args.templateId);
     if (!template) {
@@ -110,6 +152,7 @@ export const createFromTemplate = workspaceMutation({
       name: args.name,
       description: args.description,
       workspaceId: workspace._id,
+      programId,
     });
 
     await ctx.db.insert("userToProject", {

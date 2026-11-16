@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
-import { mutation } from "./_generated/server";
+import { internalMutation, mutation } from "./_generated/server";
+import { getOrCreateDefaultProgram } from "./programFields";
 
 export const migrateDefaultToMember = mutation({
   args: {},
@@ -175,5 +176,85 @@ export const cleanupOldTaskFields = mutation({
     }
 
     return { cleaned };
+  },
+});
+
+/**
+ * Puts every project that has no program into its organization's default
+ * program, creating that program on the way. Safe to run more than once: a
+ * project that already has a program is never touched, and nothing is deleted.
+ * Run with `{ dryRun: true }` first to see the counts without writing.
+ *
+ *   npx convex run migrations:backfillPrograms '{"dryRun": true}'
+ *   npx convex run migrations:backfillPrograms
+ *
+ * Internal on purpose: unlike the older helpers above it cannot be called from
+ * a browser. Projects whose workspaceId matches no organization are counted as
+ * `orphaned` and left alone.
+ */
+export const backfillPrograms = internalMutation({
+  args: { dryRun: v.optional(v.boolean()) },
+  returns: v.object({
+    dryRun: v.boolean(),
+    workspacesWithUnassigned: v.number(),
+    programsCreated: v.number(),
+    projectsAssigned: v.number(),
+    orphaned: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? false;
+    const workspaces = await ctx.db.query("workspaces").collect();
+    const knownWorkspaceIds = new Set<string>(workspaces.map((w) => w._id));
+
+    let workspacesWithUnassigned = 0;
+    let programsCreated = 0;
+    let projectsAssigned = 0;
+
+    for (const workspace of workspaces) {
+      const projects = await ctx.db
+        .query("projects")
+        .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspace._id))
+        .collect();
+      const unassigned = projects.filter((p) => p.programId === undefined);
+      if (unassigned.length === 0) {
+        continue;
+      }
+      workspacesWithUnassigned++;
+      projectsAssigned += unassigned.length;
+
+      const existing = await ctx.db
+        .query("programs")
+        .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspace._id))
+        .collect();
+      const hadDefault = existing.some((p) => p.isDefault === true);
+      if (!hadDefault) {
+        programsCreated++;
+      }
+      if (dryRun) {
+        continue;
+      }
+
+      const programId = await getOrCreateDefaultProgram(
+        ctx,
+        workspace._id,
+        workspace.createdBy,
+      );
+      for (const project of unassigned) {
+        await ctx.db.patch(project._id, { programId });
+      }
+    }
+
+    const allProjects = await ctx.db.query("projects").collect();
+    const orphaned = allProjects.filter(
+      (p) => !knownWorkspaceIds.has(p.workspaceId),
+    ).length;
+
+    return {
+      dryRun,
+      workspacesWithUnassigned,
+      programsCreated,
+      projectsAssigned,
+      orphaned,
+    };
   },
 });
