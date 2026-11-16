@@ -10,4 +10,10 @@ crons.daily(
   internal.workspaceInvitations.cleanupExpired,
 );
 
+crons.hourly(
+  "mentor session log reminders",
+  { minuteUTC: 15 },
+  internal.mentorPortal.reminders.sendDue,
+);
+
 export default crons;

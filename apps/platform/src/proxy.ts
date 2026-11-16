@@ -8,6 +8,7 @@ export default authkitMiddleware({
       "/sign-up",
       "/callback",
       "/api/test/auth",
+      "/mentor-invite/:token",
     ],
   },
 });

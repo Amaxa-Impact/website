@@ -1,6 +1,18 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import {
+  attendanceValidator,
+  channelLinkValidator,
+  guideSessionFields,
+  logAnswerValidator,
+  logQuestionValidator,
+  memberAttendanceValidator,
+  mentorTypeValidator,
+  quizQuestionValidator,
+  trackValidator,
+} from "./mentorPortal/validators";
+
 export default defineSchema({
   siteUser: defineTable({
     userId: v.string(),
@@ -423,6 +435,185 @@ export default defineSchema({
   })
     .index("by_room", ["room"])
     .index("by_room_and_user", ["room", "user"]),
+
+  // Mentor portal. Everything hangs off a project for now. Participants and
+  // groups are the shared mentee records other features should reuse. They
+  // hold first name and last initial only, because participants are refugees.
+  mentorPortalSettings: defineTable({
+    projectId: v.id("projects"),
+    orgName: v.optional(v.string()),
+    logoStorageId: v.optional(v.id("_storage")),
+    logQuestions: v.array(logQuestionValidator),
+    channelLinks: v.array(channelLinkValidator),
+  }).index("by_project", ["projectId"]),
+
+  mentors: defineTable({
+    projectId: v.id("projects"),
+    userId: v.optional(v.string()),
+    name: v.string(),
+    email: v.string(),
+    mentorType: mentorTypeValidator,
+    timezone: v.optional(v.string()),
+    status: v.union(
+      v.literal("invited"),
+      v.literal("active"),
+      v.literal("removed"),
+    ),
+    inviteToken: v.optional(v.string()),
+    inviteExpiresAt: v.optional(v.number()),
+    invitedBy: v.string(),
+    remindersOff: v.optional(v.boolean()),
+    // Memberships accepting the invite created, so removal can undo them.
+    grantedProjectMembership: v.optional(v.boolean()),
+    grantedWorkspaceMembership: v.optional(v.boolean()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_email", ["projectId", "email"])
+    .index("by_project_and_userId", ["projectId", "userId"])
+    .index("by_inviteToken", ["inviteToken"]),
+
+  participants: defineTable({
+    projectId: v.id("projects"),
+    firstName: v.string(),
+    lastInitial: v.string(),
+    cohort: v.optional(v.string()),
+    programTrack: v.optional(v.string()),
+    archivedAt: v.optional(v.number()),
+  }).index("by_project", ["projectId"]),
+
+  participantGroups: defineTable({
+    projectId: v.id("projects"),
+    name: v.string(),
+    memberIds: v.array(v.id("participants")),
+    cohort: v.optional(v.string()),
+    archivedAt: v.optional(v.number()),
+  }).index("by_project", ["projectId"]),
+
+  mentorOnboardingModules: defineTable({
+    projectId: v.id("projects"),
+    title: v.string(),
+    order: v.number(),
+    tracks: v.array(trackValidator),
+    body: v.optional(v.string()),
+    videoUrl: v.optional(v.string()),
+    isRecording: v.optional(v.boolean()),
+    linkUrl: v.optional(v.string()),
+    fileStorageId: v.optional(v.id("_storage")),
+    fileName: v.optional(v.string()),
+    quiz: v.optional(v.array(quizQuestionValidator)),
+    retiredAt: v.optional(v.number()),
+  }).index("by_project", ["projectId"]),
+
+  mentorOnboardingCompletions: defineTable({
+    projectId: v.id("projects"),
+    moduleId: v.id("mentorOnboardingModules"),
+    mentorId: v.id("mentors"),
+    completedAt: v.number(),
+    quizScore: v.optional(v.number()),
+    quizTotal: v.optional(v.number()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_mentor", ["mentorId"])
+    .index("by_mentor_and_module", ["mentorId", "moduleId"]),
+
+  mentorGuides: defineTable({
+    projectId: v.id("projects"),
+    title: v.string(),
+    track: trackValidator,
+    version: v.number(),
+    archivedAt: v.optional(v.number()),
+  }).index("by_project", ["projectId"]),
+
+  mentorGuideSessions: defineTable({
+    guideId: v.id("mentorGuides"),
+    sessionNumber: v.number(),
+    ...guideSessionFields,
+  }).index("by_guide_and_number", ["guideId", "sessionNumber"]),
+
+  mentorAssignments: defineTable({
+    projectId: v.id("projects"),
+    mentorId: v.id("mentors"),
+    guideId: v.id("mentorGuides"),
+    track: trackValidator,
+    participantId: v.optional(v.id("participants")),
+    groupId: v.optional(v.id("participantGroups")),
+    startDate: v.string(),
+    endedAt: v.optional(v.number()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_mentor", ["mentorId"])
+    .index("by_guide", ["guideId"])
+    .index("by_participant", ["participantId"])
+    .index("by_group", ["groupId"]),
+
+  mentorAssignmentSessions: defineTable({
+    projectId: v.id("projects"),
+    assignmentId: v.id("mentorAssignments"),
+    mentorId: v.id("mentors"),
+    sessionNumber: v.number(),
+    date: v.string(),
+    // Cleared once logged, reminded, or the assignment ends.
+    needsReminder: v.boolean(),
+  })
+    .index("by_assignment_and_number", ["assignmentId", "sessionNumber"])
+    .index("by_project_and_date", ["projectId", "date"])
+    .index("by_mentor", ["mentorId"])
+    .index("by_needsReminder_and_date", ["needsReminder", "date"]),
+
+  mentorSessionLogs: defineTable({
+    projectId: v.id("projects"),
+    assignmentId: v.id("mentorAssignments"),
+    assignmentSessionId: v.id("mentorAssignmentSessions"),
+    mentorId: v.id("mentors"),
+    sessionNumber: v.number(),
+    guideId: v.id("mentorGuides"),
+    guideVersion: v.number(),
+    date: v.string(),
+    attendance: attendanceValidator,
+    memberAttendance: v.optional(v.array(memberAttendanceValidator)),
+    topics: v.string(),
+    notes: v.string(),
+    answers: v.array(logAnswerValidator),
+    openedAt: v.number(),
+    submittedAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_project_and_date", ["projectId", "date"])
+    .index("by_assignmentSession", ["assignmentSessionId"]),
+
+  mentorFollowUps: defineTable({
+    projectId: v.id("projects"),
+    logId: v.id("mentorSessionLogs"),
+    mentorId: v.id("mentors"),
+    note: v.string(),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.string()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_log", ["logId"]),
+
+  mentorCheckIns: defineTable({
+    projectId: v.id("projects"),
+    title: v.string(),
+    startsAt: v.number(),
+    joinUrl: v.string(),
+    note: v.optional(v.string()),
+    cancelledAt: v.optional(v.number()),
+  }).index("by_project_and_startsAt", ["projectId", "startsAt"]),
+
+  mentorAuditEvents: defineTable({
+    projectId: v.id("projects"),
+    actorId: v.string(),
+    entity: v.union(
+      v.literal("guide"),
+      v.literal("assignment"),
+      v.literal("log"),
+    ),
+    entityId: v.string(),
+    summary: v.string(),
+    at: v.number(),
+  }).index("by_project_and_at", ["projectId", "at"]),
 
   rateLimits: defineTable({
     userId: v.string(),

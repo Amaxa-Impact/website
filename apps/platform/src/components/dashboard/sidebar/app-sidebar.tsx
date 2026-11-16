@@ -1,7 +1,9 @@
 "use client";
 
 import { useWorkspace } from "@/components/workspace/context";
+import { useQuery } from "convex/react";
 import {
+  GraduationCap,
   Layout,
   ListChecks,
   MapIcon,
@@ -11,6 +13,7 @@ import {
 } from "lucide-react";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
+import { api } from "@amaxa/backend/_generated/api";
 import {
   Sidebar,
   SidebarContent,
@@ -31,6 +34,9 @@ export function AppSidebar({
   const { userRole } = useDashboardContext();
   const { workspace } = useWorkspace();
   const isCoach = userRole === "coach";
+  const portalAccess = useQuery(api.mentorPortal.mentors.access, { projectId });
+  const showMentorPortal =
+    portalAccess?.isAdmin === true || Boolean(portalAccess?.mentor);
 
   const links = [
     {
@@ -53,6 +59,15 @@ export function AppSidebar({
       url: `/${workspace.slug}/project/${projectId}/users`,
       icon: MapIcon,
     },
+    ...(showMentorPortal
+      ? [
+          {
+            name: "Mentor portal",
+            url: `/${workspace.slug}/project/${projectId}/mentor-portal`,
+            icon: GraduationCap,
+          },
+        ]
+      : []),
     ...(isCoach
       ? [
           {
