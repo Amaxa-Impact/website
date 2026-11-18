@@ -109,5 +109,20 @@ Backend additions: `programs.listTeams` (a program's teams with their people),
 and `userToProjects.assign`, `updateRole` and `remove` now allow coaches,
 organization admins and site admins.
 
-Not yet: the "at least 1 coach and 2 members" rule and the "incomplete" badge
-(Phase 4), and the per-program settings screen and renames (Phase 5).
+## Team rules (Phase 4)
+
+A team should have **at least 1 coach and 2 members** (`MIN_COACHES`,
+`MIN_MEMBERS` in `packages/backend/convex/teamRules.ts`).
+
+- It is guidance, not a gate. A team can be created empty and staffed later; a
+  team that falls short gets a red "Needs a coach and 1 member" badge on the
+  program page, and its program shows "N incomplete" on the programs list.
+- The one hard rule: **the last coach cannot be removed or demoted.** Add or
+  promote another coach first. (The people dialog disables those controls for a
+  sole coach; the backend enforces it either way.) A team may still drop below
+  2 members.
+- **Creating a team no longer makes you its coach.** Name a first coach in the
+  New team dialog (`coachUserIds`), or add coaches afterwards. Each must be a
+  known user.
+
+Not yet: the per-program settings screen and the renames (Phase 5).

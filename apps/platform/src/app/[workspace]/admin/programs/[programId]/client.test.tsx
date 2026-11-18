@@ -39,6 +39,7 @@ vi.mock("@amaxa/backend/_generated/api", () => {
         "assignProject",
       ]),
       projects: leaf("projects", ["create", "createFromTemplate", "remove"]),
+      users: leaf("users", ["listAll"]),
     },
   };
 });
@@ -99,6 +100,31 @@ vi.mock("@amaxa/ui/select", async () => {
   };
 });
 
+// A plain stand-in for the person picker.
+vi.mock("@/components/user-dropdown", () => ({
+  getUserDisplayName: (user: { email?: string; id: string }) =>
+    user.email ?? user.id,
+  UserDropdown: ({
+    users,
+    onValueChange,
+  }: {
+    users: { id: string; email?: string }[];
+    onValueChange: (id: string) => void;
+  }) => (
+    <div>
+      {users.map((user) => (
+        <button
+          type="button"
+          key={user.id}
+          onClick={() => onValueChange(user.id)}
+        >
+          pick {user.email}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
 // The template picker and the people dialog have their own tests.
 vi.mock("@/components/templates/template-selector", () => ({
   blankTemplateValue: "blank",
@@ -107,8 +133,18 @@ vi.mock("@/components/templates/template-selector", () => ({
   ),
 }));
 vi.mock("../_components/team-people-dialog", () => ({
-  TeamPeopleDialog: ({ team }: { team: { name: string } | null }) =>
-    team ? <div data-testid="people-dialog">{team.name}</div> : null,
+  TeamPeopleDialog: ({
+    team,
+    staffing,
+  }: {
+    team: { name: string } | null;
+    staffing?: { coachesNeeded: number };
+  }) =>
+    team ? (
+      <div data-testid="people-dialog">
+        {team.name}:{staffing?.coachesNeeded}
+      </div>
+    ) : null,
 }));
 
 const programId = "p1" as Id<"programs">;
@@ -137,6 +173,7 @@ const team = (over: Record<string, unknown> = {}) => ({
   description: "Fundraiser",
   coachCount: 1,
   memberCount: 3,
+  staffing: { coachesNeeded: 0, membersNeeded: 0, complete: true },
   people: [],
   ...over,
 });
@@ -148,6 +185,7 @@ beforeEach(() => {
   queries.clear();
   mutations.clear();
   vi.clearAllMocks();
+  queries.set("users.listAll", [{ id: "u1", email: "ada@example.com" }]);
   queries.set("programs.get", summary({ description: "Spring cohort" }));
   queries.set("programs.listTeams", [team()]);
   queries.set("programs.listByWorkspace", [
@@ -214,9 +252,70 @@ describe("ProgramDetailClient", () => {
         programId,
         name: "Team Narwhal",
         description: "",
+        coachUserIds: undefined,
       }),
     );
     expect(mutations.get("projects.createFromTemplate")).not.toHaveBeenCalled();
+  });
+
+  it("can start the team with a coach", async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: /New team/ }));
+    fireEvent.change(screen.getByLabelText("Team name"), {
+      target: { value: "Team Narwhal" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "pick ada@example.com" }),
+    );
+    expect(
+      screen.getByText("ada@example.com will coach this team."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create team" }));
+
+    await waitFor(() =>
+      expect(mutations.get("projects.create")).toHaveBeenCalledWith(
+        expect.objectContaining({ coachUserIds: ["u1"] }),
+      ),
+    );
+  });
+
+  it("explains that coaches and members can be added later", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: /New team/ }));
+    expect(screen.getByText(/at least one coach and two members/)).toBeTruthy();
+  });
+
+  it("flags a team that is short of people, and says what it needs", () => {
+    queries.set("programs.listTeams", [
+      team(),
+      team({
+        projectId: "t2",
+        name: "Thin team",
+        staffing: { coachesNeeded: 1, membersNeeded: 1, complete: false },
+      }),
+    ]);
+    renderPage();
+
+    const badge = screen.getByText("Needs a coach and 1 member");
+    expect(badge.closest("tr")?.textContent).toContain("Thin team");
+    expect(screen.getAllByText(/^Needs /)).toHaveLength(1);
+    // A complete team gets no badge at all, not even an empty one.
+    const complete = screen
+      .getByRole("link", { name: "Team Orca" })
+      .closest("tr");
+    expect(complete?.querySelector('[class*="text-destructive"]')).toBeNull();
+  });
+
+  it("hands the team's staffing to the people dialog", () => {
+    queries.set("programs.listTeams", [
+      team({
+        staffing: { coachesNeeded: 1, membersNeeded: 0, complete: false },
+      }),
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Manage people" }));
+    expect(screen.getByTestId("people-dialog").textContent).toBe("Team Orca:1");
   });
 
   it("starts from the program's default template", async () => {
@@ -228,6 +327,9 @@ describe("ProgramDetailClient", () => {
     fireEvent.change(screen.getByLabelText("Team name"), {
       target: { value: "Team Narwhal" },
     });
+    fireEvent.click(
+      screen.getByRole("button", { name: "pick ada@example.com" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Create team" }));
 
     await waitFor(() =>
@@ -236,6 +338,7 @@ describe("ProgramDetailClient", () => {
           programId,
           templateId: "tmpl1",
           name: "Team Narwhal",
+          coachUserIds: ["u1"],
         }),
       ),
     );
@@ -269,7 +372,7 @@ describe("ProgramDetailClient", () => {
     if (!narwhal) throw new Error("expected two teams");
     fireEvent.click(narwhal);
     expect(screen.getByTestId("people-dialog").textContent).toBe(
-      "Team Narwhal",
+      "Team Narwhal:0",
     );
   });
 

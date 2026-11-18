@@ -1,10 +1,12 @@
 "use client";
 
+import type { UserOption } from "@/components/user-dropdown";
 import { useState } from "react";
 import {
   blankTemplateValue,
   TemplateSelector,
 } from "@/components/templates/template-selector";
+import { getUserDisplayName, UserDropdown } from "@/components/user-dropdown";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
@@ -73,8 +75,10 @@ function CreateTeamForm({
   const [templateId, setTemplateId] = useState<string>(
     defaultTemplateId ?? blankTemplateValue,
   );
+  const [coachId, setCoachId] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  const people = useQuery(api.users.listAll, {}) as UserOption[] | undefined;
   const createTeam = useMutation(api.projects.create);
   const createTeamFromTemplate = useMutation(api.projects.createFromTemplate);
 
@@ -85,6 +89,7 @@ function CreateTeamForm({
       return;
     }
     setIsLoading(true);
+    const coachUserIds = coachId === "" ? undefined : [coachId];
     try {
       if (templateId === blankTemplateValue) {
         await createTeam({
@@ -92,6 +97,7 @@ function CreateTeamForm({
           programId,
           name: name.trim(),
           description: description.trim(),
+          coachUserIds,
         });
       } else {
         await createTeamFromTemplate({
@@ -100,6 +106,7 @@ function CreateTeamForm({
           templateId: templateId as Id<"projectTemplates">,
           name: name.trim(),
           description: description.trim(),
+          coachUserIds,
         });
       }
       toast.success("Team created");
@@ -145,6 +152,27 @@ function CreateTeamForm({
             onChange={(e) => setDescription(e.target.value)}
             className="border-input bg-background focus-visible:ring-ring flex min-h-[72px] w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
           />
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="team-coach" className="text-sm font-medium">
+            First coach{" "}
+            <span className="text-muted-foreground">(optional)</span>
+          </label>
+          <UserDropdown
+            id="team-coach"
+            users={people ?? []}
+            isLoading={people === undefined}
+            value={coachId}
+            onValueChange={setCoachId}
+            showUnassigned
+            unassignedLabel="No coach yet"
+            placeholder="Search people..."
+          />
+          <p className="text-muted-foreground text-xs">
+            {coachId === ""
+              ? "A team needs at least one coach and two members. You can add them after you create it."
+              : `${getUserDisplayName(people?.find((p) => p.id === coachId) ?? { id: coachId })} will coach this team.`}
+          </p>
         </div>
         <TemplateSelector
           workspaceSlug={workspaceSlug}

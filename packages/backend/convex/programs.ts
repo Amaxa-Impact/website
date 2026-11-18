@@ -15,6 +15,7 @@ import {
   programStatusValidator,
   resolveProgramSettings,
 } from "./programFields";
+import { missingStaff, teamStaffing } from "./teamRules";
 
 const programDocValidator = v.object({
   _id: v.id("programs"),
@@ -46,6 +47,8 @@ const programSummaryValidator = v.object({
   resolvedSettings: resolvedSettingsValidator,
   // Each team is one project, so this is also the number of projects.
   teamCount: v.number(),
+  /** Teams short of the minimum coaches or members. */
+  incompleteTeamCount: v.number(),
 });
 
 async function countTeams(
@@ -59,14 +62,35 @@ async function countTeams(
   return teams.length;
 }
 
+async function loadStaffing(
+  ctx: QueryCtx | MutationCtx,
+  projectId: Id<"projects">,
+) {
+  const assignments = await ctx.db
+    .query("userToProject")
+    .withIndex("by_projectId", (q) => q.eq("projectId", projectId))
+    .collect();
+  const people = assignments.map(({ userId, role }) => ({ userId, role }));
+  return { people, staffing: teamStaffing(people) };
+}
+
 async function summarize(
   ctx: QueryCtx | MutationCtx,
   program: Doc<"programs">,
 ) {
+  const teams = await ctx.db
+    .query("projects")
+    .withIndex("by_programId", (q) => q.eq("programId", program._id))
+    .collect();
+  const staffed = await Promise.all(
+    teams.map((team) => loadStaffing(ctx, team._id)),
+  );
   return {
     program,
     resolvedSettings: resolveProgramSettings(program.settings),
-    teamCount: await countTeams(ctx, program._id),
+    teamCount: teams.length,
+    incompleteTeamCount: staffed.filter(({ staffing }) => !staffing.complete)
+      .length,
   };
 }
 
@@ -100,6 +124,11 @@ const teamSummaryValidator = v.object({
   description: v.string(),
   coachCount: v.number(),
   memberCount: v.number(),
+  staffing: v.object({
+    coachesNeeded: v.number(),
+    membersNeeded: v.number(),
+    complete: v.boolean(),
+  }),
   people: v.array(
     v.object({
       userId: v.string(),
@@ -125,20 +154,14 @@ export const listTeams = query({
 
     return await Promise.all(
       projects.map(async (project) => {
-        const assignments = await ctx.db
-          .query("userToProject")
-          .withIndex("by_projectId", (q) => q.eq("projectId", project._id))
-          .collect();
-        const people = assignments.map(({ userId, role }) => ({
-          userId,
-          role,
-        }));
+        const { people, staffing } = await loadStaffing(ctx, project._id);
         return {
           projectId: project._id,
           name: project.name,
           description: project.description,
-          coachCount: people.filter((p) => p.role === "coach").length,
-          memberCount: people.filter((p) => p.role === "member").length,
+          coachCount: staffing.coachCount,
+          memberCount: staffing.memberCount,
+          staffing: missingStaff(staffing),
           people,
         };
       }),

@@ -24,6 +24,7 @@ import {
   getOrCreateDefaultProgram,
 } from "./programFields";
 import { assertIsoDate, bufferMethodValidator } from "./taskFields";
+import { resolveInitialCoaches } from "./teamRules";
 
 /** Critical Chain v2 settings stored on a project (all optional). */
 const projectCcpmFields = {
@@ -68,8 +69,26 @@ async function resolveProgramForNewProject(
   return programId;
 }
 
+/** Starts a team's coaching with the people the admin chose (none by default). */
+async function addInitialCoaches(
+  ctx: MutationCtx,
+  projectId: Id<"projects">,
+  workspaceId: Id<"workspaces">,
+  coachUserIds: string[],
+) {
+  for (const userId of coachUserIds) {
+    await ctx.db.insert("userToProject", {
+      userId,
+      projectId,
+      workspaceId,
+      role: "coach",
+    });
+  }
+}
+
 /**
- * Create a new project
+ * Create a new project (a team's project). The admin who creates it is not
+ * added to it: coaches are named in `coachUserIds`, or added afterwards.
  */
 export const create = workspaceMutation({
   args: {
@@ -77,6 +96,7 @@ export const create = workspaceMutation({
     name: v.string(),
     description: v.string(),
     programId: v.optional(v.id("programs")),
+    coachUserIds: v.optional(v.array(v.string())),
   },
   returns: v.id("projects"),
   role: "admin",
@@ -88,6 +108,7 @@ export const create = workspaceMutation({
       userId,
       args.programId,
     );
+    const coaches = await resolveInitialCoaches(ctx, args.coachUserIds);
 
     const projectId = await ctx.db.insert("projects", {
       name: args.name,
@@ -96,19 +117,14 @@ export const create = workspaceMutation({
       programId,
     });
 
-    await ctx.db.insert("userToProject", {
-      userId,
-      projectId,
-      workspaceId: workspace._id,
-      role: "coach",
-    });
+    await addInitialCoaches(ctx, projectId, workspace._id, coaches);
 
     return projectId;
   },
 });
 
 /**
- * Create a new project from a template
+ * Create a new project from a template (same coach rule as `create`)
  */
 export const createFromTemplate = workspaceMutation({
   args: {
@@ -117,6 +133,7 @@ export const createFromTemplate = workspaceMutation({
     name: v.string(),
     description: v.string(),
     programId: v.optional(v.id("programs")),
+    coachUserIds: v.optional(v.array(v.string())),
   },
   returns: v.id("projects"),
   role: "admin",
@@ -128,6 +145,7 @@ export const createFromTemplate = workspaceMutation({
       userId,
       args.programId,
     );
+    const coaches = await resolveInitialCoaches(ctx, args.coachUserIds);
 
     const template = await ctx.db.get(args.templateId);
     if (!template) {
@@ -156,12 +174,7 @@ export const createFromTemplate = workspaceMutation({
       programId,
     });
 
-    await ctx.db.insert("userToProject", {
-      userId,
-      projectId,
-      workspaceId: workspace._id,
-      role: "coach",
-    });
+    await addInitialCoaches(ctx, projectId, workspace._id, coaches);
 
     const templateTasks = await ctx.db
       .query("templateTasks")

@@ -109,7 +109,7 @@ export function ProgramsClient({ workspaceSlug }: ProgramsClientProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Program</TableHead>
-                <TableHead className="w-[120px]">Teams</TableHead>
+                <TableHead className="w-[200px]">Teams</TableHead>
                 <TableHead>Dates</TableHead>
                 <TableHead className="w-[80px]">Actions</TableHead>
               </TableRow>
@@ -126,7 +126,7 @@ export function ProgramsClient({ workspaceSlug }: ProgramsClientProps) {
                   </TableCell>
                 </TableRow>
               ) : (
-                programs.map(({ program, teamCount }) => (
+                programs.map(({ program, teamCount, incompleteTeamCount }) => (
                   <TableRow key={program._id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
@@ -149,7 +149,16 @@ export function ProgramsClient({ workspaceSlug }: ProgramsClientProps) {
                         </p>
                       )}
                     </TableCell>
-                    <TableCell>{pluralize(teamCount, "team")}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {pluralize(teamCount, "team")}
+                        {incompleteTeamCount > 0 && (
+                          <Badge variant="destructive">
+                            {incompleteTeamCount} incomplete
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
                       {formatProgramDates(program.startDate, program.endDate)}
                     </TableCell>

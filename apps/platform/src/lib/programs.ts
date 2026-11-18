@@ -117,3 +117,25 @@ export function movablePrograms<
       program._id !== currentProgramId && program.status === "active",
   );
 }
+
+/**
+ * What a team still needs, in words ("Needs a coach and 1 member"), or null
+ * when it has the minimum. The numbers come from the backend, which owns the
+ * rule.
+ */
+export function describeStaffing(staffing: {
+  coachesNeeded: number;
+  membersNeeded: number;
+}): string | null {
+  const parts = [
+    staffing.coachesNeeded > 0
+      ? staffing.coachesNeeded === 1
+        ? "a coach"
+        : pluralize(staffing.coachesNeeded, "coach")
+      : null,
+    staffing.membersNeeded > 0
+      ? pluralize(staffing.membersNeeded, "member")
+      : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length === 0 ? null : `Needs ${parts.join(" and ")}`;
+}

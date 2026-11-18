@@ -79,10 +79,15 @@ const program = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const row = (over: Record<string, unknown> = {}, teamCount = 2) => ({
+const row = (
+  over: Record<string, unknown> = {},
+  teamCount = 2,
+  incompleteTeamCount = 0,
+) => ({
   program: program(over),
   resolvedSettings: {},
   teamCount,
+  incompleteTeamCount,
 });
 
 beforeEach(() => {
@@ -115,6 +120,18 @@ describe("ProgramsClient", () => {
     expect(screen.getByText("5 Jan 2026 to 20 Mar 2026")).toBeTruthy();
     expect(screen.getByText("Default")).toBeTruthy();
     expect(screen.getByText("Archived")).toBeTruthy();
+  });
+
+  it("flags programs that have incomplete teams", () => {
+    queries.set("programs.listByWorkspace", [
+      row({}, 3, 2),
+      row({ _id: "p2", name: "Complete one" }, 2, 0),
+    ]);
+    render(<ProgramsClient workspaceSlug="naamal" />);
+
+    expect(screen.getByText("2 incomplete")).toBeTruthy();
+    expect(screen.queryByText("0 incomplete")).toBeNull();
+    expect(screen.getAllByText(/incomplete/)).toHaveLength(1);
   });
 
   it("shows a loading state, then an empty state", () => {

@@ -55,6 +55,7 @@ import type * as schedulingTokens from "../schedulingTokens.js";
 import type * as taskFields from "../taskFields.js";
 import type * as taskUpdates from "../taskUpdates.js";
 import type * as tasks from "../tasks.js";
+import type * as teamRules from "../teamRules.js";
 import type * as templateTasks from "../templateTasks.js";
 import type * as userToProjects from "../userToProjects.js";
 import type * as users from "../users.js";
@@ -118,6 +119,7 @@ declare const fullApi: ApiFromModules<{
   taskFields: typeof taskFields;
   taskUpdates: typeof taskUpdates;
   tasks: typeof tasks;
+  teamRules: typeof teamRules;
   templateTasks: typeof templateTasks;
   userToProjects: typeof userToProjects;
   users: typeof users;

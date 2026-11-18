@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { assertTeamAccess, canManageProject, requireAuth } from "./permissions";
+import { assertCoachCanLeave } from "./teamRules";
 
 /**
  * Who may change a team's people: its coaches, the organization's owners and
@@ -148,6 +149,10 @@ export const updateRole = mutation({
       throw new Error("User is not assigned to this project");
     }
 
+    if (assignment.role === "coach" && args.role === "member") {
+      await assertCoachCanLeave(ctx, args.projectId);
+    }
+
     await ctx.db.patch(assignment._id, {
       role: args.role,
     });
@@ -176,6 +181,10 @@ export const remove = mutation({
 
     if (!assignment) {
       throw new Error("User is not assigned to this project");
+    }
+
+    if (assignment.role === "coach") {
+      await assertCoachCanLeave(ctx, args.projectId);
     }
 
     await ctx.db.delete(assignment._id);

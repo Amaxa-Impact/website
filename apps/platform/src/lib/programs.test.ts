@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  describeStaffing,
   formatIsoDate,
   formatProgramDates,
   movablePrograms,
@@ -133,6 +134,27 @@ describe("movablePrograms", () => {
     expect(movablePrograms(programs.slice(0, 1), "a")).toEqual([]);
     expect(movablePrograms([{ _id: "c", status: "archived" }], "x")).toEqual(
       [],
+    );
+  });
+});
+
+describe("describeStaffing", () => {
+  it("is null for a complete team", () => {
+    expect(describeStaffing({ coachesNeeded: 0, membersNeeded: 0 })).toBeNull();
+  });
+
+  it("says what is missing", () => {
+    expect(describeStaffing({ coachesNeeded: 1, membersNeeded: 0 })).toBe(
+      "Needs a coach",
+    );
+    expect(describeStaffing({ coachesNeeded: 0, membersNeeded: 1 })).toBe(
+      "Needs 1 member",
+    );
+    expect(describeStaffing({ coachesNeeded: 0, membersNeeded: 2 })).toBe(
+      "Needs 2 members",
+    );
+    expect(describeStaffing({ coachesNeeded: 1, membersNeeded: 2 })).toBe(
+      "Needs a coach and 2 members",
     );
   });
 });

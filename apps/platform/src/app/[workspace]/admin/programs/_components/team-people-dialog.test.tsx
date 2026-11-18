@@ -73,9 +73,14 @@ beforeEach(() => {
   ]);
 });
 
-const open = () =>
+const open = (staffing?: { coachesNeeded: number; membersNeeded: number }) =>
   render(
-    <TeamPeopleDialog workspaceSlug="naamal" team={team} onClose={vi.fn()} />,
+    <TeamPeopleDialog
+      workspaceSlug="naamal"
+      team={team}
+      staffing={staffing}
+      onClose={vi.fn()}
+    />,
   );
 
 describe("TeamPeopleDialog", () => {
@@ -150,6 +155,47 @@ describe("TeamPeopleDialog", () => {
     expect(screen.queryByTestId("add-form")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add person" }));
     expect(screen.getByTestId("add-form").textContent).toBe("u1,u2,u3");
+  });
+
+  it("says what the team still needs", () => {
+    open({ coachesNeeded: 1, membersNeeded: 2 });
+    expect(screen.getByText("Needs a coach and 2 members.")).toBeTruthy();
+  });
+
+  it("says nothing extra for a complete team", () => {
+    open({ coachesNeeded: 0, membersNeeded: 0 });
+    expect(screen.queryByText(/^Needs /)).toBeNull();
+  });
+
+  it("locks the only coach: they cannot be demoted or removed", () => {
+    open();
+    const role = screen.getByLabelText<HTMLSelectElement>(
+      "Role of ada@example.com",
+    );
+    expect(role.disabled).toBe(true);
+    expect(role.title).toMatch(/at least one coach/);
+    const removes = screen.getAllByRole<HTMLButtonElement>("button", {
+      name: "Remove",
+    });
+    expect(removes.map((b) => b.disabled)).toEqual([true, false, false]);
+  });
+
+  it("frees a coach once the team has another", () => {
+    queries.set("userToProjects.listUsersForProject", [
+      person("u1", "coach"),
+      person("u2", "coach"),
+      person("u3", "member"),
+    ]);
+    open();
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Role of ada@example.com")
+        .disabled,
+    ).toBe(false);
+    expect(
+      screen
+        .getAllByRole<HTMLButtonElement>("button", { name: "Remove" })
+        .map((b) => b.disabled),
+    ).toEqual([false, false, false]);
   });
 
   it("says so when the team is empty", () => {

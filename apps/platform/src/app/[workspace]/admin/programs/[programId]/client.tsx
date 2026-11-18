@@ -32,7 +32,7 @@ import {
   TableRow,
 } from "@amaxa/ui/table";
 
-import { formatProgramDates } from "~/lib/programs";
+import { describeStaffing, formatProgramDates } from "~/lib/programs";
 import { ProgramDialog } from "../_components/program-dialog";
 import { CreateTeamDialog, MoveTeamDialog } from "../_components/team-dialogs";
 import { TeamPeopleDialog } from "../_components/team-people-dialog";
@@ -144,6 +144,10 @@ export function ProgramDetailClient({
       <TeamPeopleDialog
         workspaceSlug={workspaceSlug}
         team={peopleOf}
+        staffing={
+          teams?.find((team) => team.projectId === peopleOf?.projectId)
+            ?.staffing
+        }
         onClose={() => setPeopleOf(null)}
       />
       <MoveTeamDialog
@@ -192,6 +196,11 @@ export function ProgramDetailClient({
                         >
                           {team.name}
                         </Link>
+                        {describeStaffing(team.staffing) && (
+                          <Badge variant="destructive" className="ml-2">
+                            {describeStaffing(team.staffing)}
+                          </Badge>
+                        )}
                         {team.description && (
                           <p className="text-muted-foreground max-w-md truncate text-xs font-normal">
                             {team.description}
