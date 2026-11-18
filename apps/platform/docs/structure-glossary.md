@@ -77,10 +77,12 @@ in `packages/backend/convex/permissions.ts`.
 - Team data (people, coaches, task graph, live presence) needs team access.
   Presence rooms are named `project:<projectId>:<surface>` and are checked.
 - `users.listAll`, `listByAuthIds` and `getByAuthId` return only the people you
-  may see: yourself and your teammates; everyone in an organization where you
-  are an admin; and, while `COACHES_SEE_ORGANIZATION_PEOPLE` is on, everyone in
-  an organization where you coach (so coaches can pick people to add). Site
-  admins see everyone. Nobody sees another organization's people.
+  may see: yourself and your teammates (coaches included, across all your
+  teams), and everyone in an organization where you are an admin. Site admins
+  see everyone. Nobody sees another organization's people.
+- **Admins can do everything inside their teams**, including editing tasks:
+  organization owners and admins in their own organization's teams, site admins
+  everywhere. They do not need to be on the team.
 
 ### Where people land
 
@@ -101,13 +103,14 @@ Organization admins manage the structure from `/{org}/admin`:
   coach and member counts. From here an admin can create a team (the program's
   default template is preselected), manage a team's people, move a team to
   another active program, or delete it. Archived programs cannot get new teams.
-- **People on a team**: add someone, change their role, remove them. Team
-  coaches, organization admins and site admins can all do this (the in-team
-  People page uses the same rule), so a team can be staffed without being on it.
+- **People on a team**: add someone, change their role, remove them. Adding
+  is for organization admins and site admins only. Team coaches can still change
+  roles and remove people on their own team (the in-team People page follows the
+  same rule), so a team can be staffed without an admin being on it.
 
 Backend additions: `programs.listTeams` (a program's teams with their people),
-and `userToProjects.assign`, `updateRole` and `remove` now allow coaches,
-organization admins and site admins.
+`userToProjects.assign` is admin-only, and `updateRole` and `remove` allow
+coaches, organization admins and site admins.
 
 ## Team rules (Phase 4)
 

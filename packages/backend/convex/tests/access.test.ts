@@ -474,8 +474,22 @@ describe("users are only visible to people who share a team or organization", ()
     expect(emails(users)).toEqual(["coach_a", "member_a", "org_member"]);
   });
 
-  it("a coach also sees the organization's people, to add members", async () => {
+  it("a coach sees only their teammates, like a member", async () => {
     const env = await setup();
+    const users = await env.as("coach_a").query(api.users.listAll, {});
+    expect(emails(users)).toEqual(["coach_a", "member_a", "org_member"]);
+  });
+
+  it("a coach of several teams sees the people on all of them", async () => {
+    const env = await setup();
+    await env.t.run((ctx) =>
+      ctx.db.insert("userToProject", {
+        workspaceId: env.workspaceId,
+        userId: "coach_a",
+        projectId: env.teamB,
+        role: "coach",
+      }),
+    );
     const users = await env.as("coach_a").query(api.users.listAll, {});
     expect(emails(users)).toEqual([
       "coach_a",
@@ -483,7 +497,6 @@ describe("users are only visible to people who share a team or organization", ()
       "member_a",
       "member_b",
       "org_member",
-      "ws_admin",
     ]);
   });
 
@@ -529,7 +542,7 @@ describe("assigning people to a team", () => {
   it("refuses an organization that is not the team's own", async () => {
     const env = await setup();
     await expect(
-      env.as("coach_a").mutation(api.userToProjects.assign, {
+      env.as("ws_admin").mutation(api.userToProjects.assign, {
         userId: "outsider",
         projectId: env.teamA,
         workspaceSlug: "other-org",
@@ -540,7 +553,7 @@ describe("assigning people to a team", () => {
 
   it("records the team's real organization", async () => {
     const env = await setup();
-    await env.as("coach_a").mutation(api.userToProjects.assign, {
+    await env.as("ws_admin").mutation(api.userToProjects.assign, {
       userId: "outsider",
       projectId: env.teamA,
       workspaceSlug: "naamal",
@@ -568,27 +581,22 @@ describe("managing a team's people", () => {
       .map((p) => `${p.userId}:${p.role}`)
       .sort();
 
-  const managers = ["coach_a", "ws_admin", "site_admin"];
-  const others = [
-    "member_a",
-    "org_member",
-    "outsider",
-    "other_admin",
-    "coach_b",
-  ];
+  const assignOutsider = (env: Env, subject: string) =>
+    env.as(subject).mutation(api.userToProjects.assign, {
+      userId: "outsider",
+      projectId: env.teamA,
+      workspaceSlug: "naamal",
+      role: "member",
+    });
 
-  it.each(managers)(
+  // Adding people is an admin task; coaches look after the people already there.
+  it.each(["ws_admin", "site_admin"])(
     "%s can add, re-role and remove people",
     async (subject) => {
       const env = await setup();
       const as = env.as(subject);
 
-      await as.mutation(api.userToProjects.assign, {
-        userId: "outsider",
-        projectId: env.teamA,
-        workspaceSlug: "naamal",
-        role: "member",
-      });
+      await assignOutsider(env, subject);
       expect(await people(env)).toContain("outsider:member");
 
       await as.mutation(api.userToProjects.updateRole, {
@@ -606,32 +614,52 @@ describe("managing a team's people", () => {
     },
   );
 
-  it.each(others)("%s cannot manage the team's people", async (subject) => {
+  it("a coach cannot add people, even by id", async () => {
     const env = await setup();
-    const as = env.as(subject);
-    await expect(
-      as.mutation(api.userToProjects.assign, {
-        userId: "outsider",
-        projectId: env.teamA,
-        workspaceSlug: "naamal",
-        role: "member",
-      }),
-    ).rejects.toThrow();
-    await expect(
-      as.mutation(api.userToProjects.updateRole, {
-        userId: "member_a",
-        projectId: env.teamA,
-        role: "coach",
-      }),
-    ).rejects.toThrow();
-    await expect(
-      as.mutation(api.userToProjects.remove, {
-        userId: "member_a",
-        projectId: env.teamA,
-      }),
-    ).rejects.toThrow();
-    expect(await people(env)).toContain("member_a:member");
+    await expect(assignOutsider(env, "coach_a")).rejects.toThrow(
+      /organization admins/i,
+    );
+    expect(await people(env)).not.toContain("outsider:member");
   });
+
+  it("a coach can still change roles and remove people on their team", async () => {
+    const env = await setup();
+    const asCoach = env.as("coach_a");
+    await asCoach.mutation(api.userToProjects.updateRole, {
+      userId: "member_a",
+      projectId: env.teamA,
+      role: "coach",
+    });
+    expect(await people(env)).toContain("member_a:coach");
+    await asCoach.mutation(api.userToProjects.remove, {
+      userId: "org_member",
+      projectId: env.teamA,
+    });
+    expect(await people(env)).not.toContain("org_member:member");
+  });
+
+  it.each(["member_a", "org_member", "outsider", "other_admin", "coach_b"])(
+    "%s cannot manage the team's people at all",
+    async (subject) => {
+      const env = await setup();
+      const as = env.as(subject);
+      await expect(assignOutsider(env, subject)).rejects.toThrow();
+      await expect(
+        as.mutation(api.userToProjects.updateRole, {
+          userId: "member_a",
+          projectId: env.teamA,
+          role: "coach",
+        }),
+      ).rejects.toThrow();
+      await expect(
+        as.mutation(api.userToProjects.remove, {
+          userId: "member_a",
+          projectId: env.teamA,
+        }),
+      ).rejects.toThrow();
+      expect(await people(env)).toContain("member_a:member");
+    },
+  );
 });
 
 describe("programs.listTeams", () => {
@@ -649,7 +677,7 @@ describe("programs.listTeams", () => {
       coachCount: 1,
       memberCount: 2,
     });
-    expect(team?.people.map((p) => `${p.userId}:${p.role}`).sort()).toEqual([
+    expect(team.people.map((p) => `${p.userId}:${p.role}`).sort()).toEqual([
       "coach_a:coach",
       "member_a:member",
       "org_member:member",
@@ -685,6 +713,131 @@ describe("programs.listTeams", () => {
           .as(subject)
           .query(api.programs.listTeams, { programId: env.programId }),
       ).rejects.toThrow(/organization admins/);
+    }
+  });
+});
+
+describe("admins can do everything inside their teams", () => {
+  const seedTask = (env: Env, projectId = env.teamA) =>
+    env.t.run(async (ctx) => {
+      const taskId = await ctx.db.insert("tasks", {
+        projectId,
+        label: "Existing",
+      });
+      await ctx.db.insert("taskNodes", {
+        taskId,
+        projectId,
+        type: "task",
+        position: { x: 0, y: 0 },
+      });
+      return taskId;
+    });
+
+  it.each(["ws_admin", "site_admin"])(
+    "%s, not on the team, can create, move, edit and delete tasks",
+    async (subject) => {
+      const env = await setup();
+      const as = env.as(subject);
+
+      const taskId = await as.mutation(api.tasks.create, {
+        projectId: env.teamA,
+        type: "task",
+        position: { x: 1, y: 2 },
+        data: { label: "From an admin" },
+      });
+      await as.mutation(api.tasks.updatePosition, {
+        taskId,
+        position: { x: 5, y: 6 },
+      });
+      await as.mutation(api.tasks.updateData, {
+        taskId,
+        data: { label: "Renamed" },
+      });
+      expect(await as.query(api.tasks.get, { taskId })).toMatchObject({
+        label: "Renamed",
+      });
+      await as.mutation(api.tasks.remove, { taskId });
+      expect(await as.query(api.tasks.get, { taskId })).toBeNull();
+    },
+  );
+
+  it.each(["ws_admin", "site_admin"])(
+    "%s can connect tasks, edit workstreams and update the project",
+    async (subject) => {
+      const env = await setup();
+      const as = env.as(subject);
+      const a = await seedTask(env);
+      const b = await seedTask(env);
+
+      await as.mutation(api.edges.create, {
+        projectId: env.teamA,
+        source: a,
+        target: b,
+      });
+      await expect(
+        as.query(api.workstreams.listForProject, { projectId: env.teamA }),
+      ).resolves.toEqual([]);
+      // projectMutation, coach-only: admins pass it too.
+      await as.mutation(api.projects.update, {
+        projectId: env.teamA,
+        name: "Renamed by admin",
+      });
+      const project = await as.query(api.projects.get, {
+        projectId: env.teamA,
+      });
+      expect(project.name).toBe("Renamed by admin");
+    },
+  );
+
+  it("an admin's power stops at their organization's teams", async () => {
+    const env = await setup();
+    const asOther = env.as("other_admin");
+    await expect(
+      asOther.mutation(api.tasks.create, {
+        projectId: env.teamA,
+        type: "task",
+        position: { x: 0, y: 0 },
+        data: { label: "Nope" },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      asOther.mutation(api.projects.update, {
+        projectId: env.teamA,
+        name: "Hijacked",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("members still cannot do what only coaches can", async () => {
+    const env = await setup();
+    await expect(
+      env.as("member_a").mutation(api.projects.update, {
+        projectId: env.teamA,
+        name: "Renamed by member",
+      }),
+    ).rejects.toThrow(/coach/i);
+    // ...but they can still work on tasks.
+    await expect(
+      env.as("member_a").mutation(api.tasks.create, {
+        projectId: env.teamA,
+        type: "task",
+        position: { x: 0, y: 0 },
+        data: { label: "Member task" },
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("people with no stake in the team are still refused", async () => {
+    const env = await setup();
+    for (const subject of ["outsider", "coach_b", "other_coach"]) {
+      await expect(
+        env.as(subject).mutation(api.tasks.create, {
+          projectId: env.teamA,
+          type: "task",
+          position: { x: 0, y: 0 },
+          data: { label: "Nope" },
+        }),
+      ).rejects.toThrow();
     }
   });
 });

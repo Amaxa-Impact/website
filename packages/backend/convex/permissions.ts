@@ -43,24 +43,35 @@ export async function getUserRole(
   return assignment.role as UserRole;
 }
 
+/**
+ * Throws unless the person can work in this team: they are on it, or they are
+ * an owner/admin of its organization, or a site admin. Admins can do
+ * everything inside their teams.
+ */
 export async function assertUserInProject(
   ctx: QueryCtx | MutationCtx,
   userId: string,
   projectId: Id<"projects">,
 ): Promise<void> {
-  const role = await getUserRole(ctx, userId, projectId);
-  if (role === null) {
+  const access = await getTeamAccess(ctx, userId, projectId);
+  if (access === null) {
     throw new Error("User does not have access to this project");
   }
 }
 
+/**
+ * Throws unless the person is a coach of this team, or an owner/admin of its
+ * organization, or a site admin.
+ */
 export async function assertUserIsCoach(
   ctx: QueryCtx | MutationCtx,
   userId: string,
   projectId: Id<"projects">,
 ): Promise<void> {
-  const role = await getUserRole(ctx, userId, projectId);
-  if (role !== "coach") {
+  const access = await getTeamAccess(ctx, userId, projectId);
+  const mayCoach =
+    access !== null && (access.level !== "team" || access.teamRole === "coach");
+  if (!mayCoach) {
     throw new Error("User must be a coach to perform this action");
   }
 }
@@ -324,6 +335,22 @@ export async function assertTeamAccess(
     throw new Error("User does not have access to this project");
   }
   return access;
+}
+
+/**
+ * Throws unless the person is an owner/admin of the team's organization, or a
+ * site admin. Team coaches do not pass: they look after the people on their
+ * team, but adding people is an admin task.
+ */
+export async function assertTeamAdmin(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  projectId: Id<"projects">,
+): Promise<void> {
+  const access = await getTeamAccess(ctx, userId, projectId);
+  if (access === null || access.level === "team") {
+    throw new ConvexError("Only organization admins can add people to a team");
+  }
 }
 
 /**

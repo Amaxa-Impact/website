@@ -32,17 +32,11 @@ function toUserOption(user: Doc<"users">) {
 }
 
 /**
- * Coaches add people to their team, so they can see the organization's people
- * (names and emails) to pick from. Set to false once adding people is an admin
- * task; coaches then see only their teammates, like members do.
- */
-const COACHES_SEE_ORGANIZATION_PEOPLE = true as boolean;
-
-/**
- * Who `userId` may see: themselves and their teammates; plus everyone in an
- * organization where they are an admin (or, for now, a coach). Null means
+ * Who `userId` may see: themselves and their teammates, coaches included; plus
+ * everyone in an organization where they are an owner or admin. Null means
  * everyone, for site admins. Never anyone from an organization the person has
- * no stake in.
+ * no stake in. Adding people to a team is an admin task, so a coach needs no
+ * wider list.
  */
 async function visibleAuthIds(
   ctx: QueryCtx,
@@ -66,15 +60,6 @@ async function visibleAuthIds(
       .collect();
     for (const teammate of teammates) {
       visible.add(teammate.userId);
-    }
-    if (COACHES_SEE_ORGANIZATION_PEOPLE && assignment.role === "coach") {
-      const project = await ctx.db.get(assignment.projectId);
-      const workspaceId = project
-        ? ctx.db.normalizeId("workspaces", project.workspaceId)
-        : null;
-      if (workspaceId !== null) {
-        wholeOrganizations.add(workspaceId);
-      }
     }
   }
 

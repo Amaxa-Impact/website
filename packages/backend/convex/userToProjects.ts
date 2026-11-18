@@ -3,13 +3,18 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import { assertTeamAccess, canManageProject, requireAuth } from "./permissions";
+import {
+  assertTeamAccess,
+  assertTeamAdmin,
+  canManageProject,
+  requireAuth,
+} from "./permissions";
 import { assertCoachCanLeave } from "./teamRules";
 
 /**
- * Who may change a team's people: its coaches, the organization's owners and
- * admins, and site admins. Adding people to a team is an admin task as well as
- * a coach one.
+ * Who may change the people already on a team (roles, removal): its coaches,
+ * the organization's owners and admins, and site admins. Adding people is
+ * narrower: see assertTeamAdmin.
  */
 async function requireTeamManager(
   ctx: MutationCtx,
@@ -25,7 +30,7 @@ async function requireTeamManager(
 }
 
 /**
- * Add a person to a team with a role. Team coaches and organization admins.
+ * Add a person to a team with a role. Organization admins and site admins only.
  */
 export const assign = mutation({
   args: {
@@ -37,7 +42,7 @@ export const assign = mutation({
   returns: v.id("userToProject"),
   handler: async (ctx, args) => {
     const { userId, projectId, workspaceSlug, role } = args;
-    await requireTeamManager(ctx, projectId);
+    await assertTeamAdmin(ctx, await requireAuth(ctx), projectId);
 
     const workspace = await ctx.db
       .query("workspaces")

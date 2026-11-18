@@ -28,26 +28,23 @@ export default function Loading() {
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            {[
-              "user-row-1",
-              "user-row-2",
-              "user-row-3",
-              "user-row-4",
-            ].map((userRowSkeletonId) => (
-              <div
-                className="flex items-center justify-between rounded-lg border p-4"
-                key={userRowSkeletonId}
-              >
-                <div className="space-y-2">
-                  <Skeleton className="h-5 w-48" />
-                  <Skeleton className="h-4 w-32" />
+            {["user-row-1", "user-row-2", "user-row-3", "user-row-4"].map(
+              (userRowSkeletonId) => (
+                <div
+                  className="flex items-center justify-between rounded-lg border p-4"
+                  key={userRowSkeletonId}
+                >
+                  <div className="space-y-2">
+                    <Skeleton className="h-5 w-48" />
+                    <Skeleton className="h-4 w-32" />
+                  </div>
+                  <div className="flex gap-2">
+                    <Skeleton className="h-9 w-32" />
+                    <Skeleton className="h-9 w-20" />
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <Skeleton className="h-9 w-32" />
-                  <Skeleton className="h-9 w-20" />
-                </div>
-              </div>
-            ))}
+              ),
+            )}
           </div>
         </CardContent>
       </Card>

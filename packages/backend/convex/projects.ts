@@ -374,8 +374,12 @@ export const update = projectMutation({
   returns: v.null(),
   role: "coach",
   handler: async (ctx, args) => {
-    const { projectId, ...updates } = args;
-    await ctx.db.patch(projectId, updates);
+    // projectMutation takes projectId out of args and puts it on ctx.
+    const { name, description } = args;
+    await ctx.db.patch(ctx.projectId, {
+      ...(name === undefined ? {} : { name }),
+      ...(description === undefined ? {} : { description }),
+    });
     return null;
   },
 });

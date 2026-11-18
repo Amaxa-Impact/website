@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useDashboardContext } from "@/components/dashboard/context";
 import { AddUserForm } from "@/components/teams/add-user-form";
 import { getUserDisplayName } from "@/components/user-dropdown";
+import { useWorkspace } from "@/components/workspace/context";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
@@ -21,6 +22,9 @@ import {
 } from "@amaxa/ui/card";
 import { confirmDialog } from "@amaxa/ui/confirm-dialog";
 
+import { useAuthContext } from "~/lib/auth/auth-context";
+import { isOrganizationAdmin } from "~/lib/landing";
+
 export function UsersPageContent() {
   const { projectId, workspace } = useParams<{
     projectId: Id<"projects">;
@@ -29,6 +33,12 @@ export function UsersPageContent() {
   const { userRole } = useDashboardContext();
   // Team coaches, organization admins and site admins manage a team's people.
   const canManage = useQuery(api.projects.canManage, { projectId }) === true;
+  // Adding people is an admin task: a coach cannot see the wider list to pick
+  // from, and the backend refuses it too. Coaches still change roles and
+  // remove people on their own team.
+  const { isAdmin: isSiteAdmin } = useAuthContext();
+  const { userRole: organizationRole } = useWorkspace();
+  const canAddPeople = isSiteAdmin || isOrganizationAdmin(organizationRole);
   const allUsers = useQuery(api.users.listAll, {}) as UserOption[] | undefined;
 
   const existingUsers = useQuery(api.userToProjects.listUsersForProject, {
@@ -94,7 +104,7 @@ export function UsersPageContent() {
           </p>
         </div>
 
-        {canManage && (
+        {canAddPeople && (
           <>
             <div className="mb-6">
               <Button onClick={() => setIsAddUserDialogOpen(true)}>
