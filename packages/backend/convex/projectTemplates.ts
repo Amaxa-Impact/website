@@ -174,7 +174,7 @@ export const listForWorkspace = workspaceQuery({
   args: {
     workspaceSlug: v.string(),
   },
-  role: "member",
+  role: "admin",
   returns: v.array(projectTemplateValidator),
   handler: async (ctx) => {
     return await ctx.db

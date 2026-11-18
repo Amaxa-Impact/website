@@ -16,6 +16,7 @@ import {
   getEffectiveWorkspaceRole,
   getUserRole,
   isSiteAdmin,
+  listTeamsInWorkspace,
   requireAuth,
 } from "./permissions";
 import {
@@ -309,7 +310,8 @@ export const listForUser = query({
 });
 
 /**
- * List projects for a workspace (requires workspace membership)
+ * List the teams (projects) a person can see in an organization: all of them
+ * for owners, admins and site admins, only their own for everyone else.
  */
 export const listByWorkspace = workspaceQuery({
   args: {
@@ -327,10 +329,22 @@ export const listByWorkspace = workspaceQuery({
   ),
   role: "member",
   handler: async (ctx) => {
-    return await ctx.db
-      .query("projects")
-      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", ctx.workspaceId))
-      .collect();
+    const orgRole = await getEffectiveWorkspaceRole(
+      ctx,
+      ctx.userId,
+      ctx.workspaceId,
+    );
+    if (orgRole === "owner" || orgRole === "admin") {
+      return await ctx.db
+        .query("projects")
+        .withIndex("by_workspaceId", (q) =>
+          q.eq("workspaceId", ctx.workspaceId),
+        )
+        .collect();
+    }
+
+    const teams = await listTeamsInWorkspace(ctx, ctx.userId, ctx.workspaceId);
+    return teams.map(({ project }) => project);
   },
 });
 

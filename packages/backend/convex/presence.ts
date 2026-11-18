@@ -1,13 +1,32 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
+import { assertTeamAccess, requireAuth } from "./permissions";
 
 const PRESENCE_TIMEOUT = 10_000;
+
+/**
+ * Presence rooms belong to a team: `project:<projectId>:<surface>`. Only people
+ * who can see that team may read or join its room.
+ */
+async function assertRoomAccess(ctx: QueryCtx | MutationCtx, room: string) {
+  const [prefix, rawProjectId = ""] = room.split(":");
+  const projectId =
+    prefix === "project" ? ctx.db.normalizeId("projects", rawProjectId) : null;
+  if (projectId === null) {
+    throw new ConvexError("Presence rooms must belong to a team");
+  }
+  const userId = await requireAuth(ctx);
+  await assertTeamAccess(ctx, userId, projectId);
+}
 
 export const list = query({
   args: {
     room: v.string(),
   },
   handler: async (ctx, args) => {
+    await assertRoomAccess(ctx, args.room);
     const now = Date.now();
 
     const entries = await ctx.db
@@ -32,6 +51,7 @@ export const update = mutation({
     data: v.any(),
   },
   handler: async (ctx, args) => {
+    await assertRoomAccess(ctx, args.room);
     const now = Date.now();
 
     const existing = await ctx.db
@@ -67,6 +87,7 @@ export const heartbeat = mutation({
     user: v.string(),
   },
   handler: async (ctx, args) => {
+    await assertRoomAccess(ctx, args.room);
     const now = Date.now();
 
     const existing = await ctx.db

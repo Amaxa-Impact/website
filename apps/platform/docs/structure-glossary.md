@@ -56,3 +56,36 @@ Backfill existing projects (safe to repeat; nothing is deleted):
 npx convex run migrations:backfillPrograms '{"dryRun": true}'
 npx convex run migrations:backfillPrograms
 ```
+
+## Access rules (Phase 2)
+
+Enforced in the Convex functions, not just hidden in the UI. The helpers live
+in `packages/backend/convex/permissions.ts`.
+
+| Level                    | Who gets in                                                       | Helper                                     |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------ |
+| Organization             | Owners and admins (and site admins) for admin pages and lists     | `assertWorkspaceAdmin`                     |
+| Program                  | Same people: there are no program-scoped admins                   | `assertProgramAdmin`                       |
+| Team                     | The team's coaches and members, plus organization and site admins | `getTeamAccess` / `assertTeamAccess`       |
+| Entering an organization | Members, site admins, and anyone on a team in it                  | `getEntryRole` / `assertCanEnterWorkspace` |
+
+- A coach or member does **not** need an organization membership. Being on a
+  team is enough to enter the organization and reach that team.
+- Organization pages for people, invitations and templates are admin-only.
+- `projects.listByWorkspace` returns every team to admins and only your own
+  teams to everyone else.
+- Team data (people, coaches, task graph, live presence) needs team access.
+  Presence rooms are named `project:<projectId>:<surface>` and are checked.
+- `users.listAll`, `listByAuthIds` and `getByAuthId` return only the people you
+  may see: yourself and your teammates; everyone in an organization where you
+  are an admin; and, while `COACHES_SEE_ORGANIZATION_PEOPLE` is on, everyone in
+  an organization where you coach (so coaches can pick people to add). Site
+  admins see everyone. Nobody sees another organization's people.
+
+### Where people land
+
+- On `/`: a team user in a single organization goes straight into it.
+- On `/{org}`: a team user with one team goes straight to it. A coach of several
+  teams sees a list of just their teams. Admins see the full organization page.
+- `/{org}/admin/*` redirects anyone who is not an organization admin or site
+  admin to `/{org}`.

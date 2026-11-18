@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { workspaceMutation, workspaceQuery } from "./custom";
-import { getEffectiveWorkspaceRole, requireAuth } from "./permissions";
+import { assertProgramAdmin, requireAuth } from "./permissions";
 import {
   assertValidProgramDates,
   assertValidProgramName,
@@ -70,28 +70,12 @@ async function summarize(
   };
 }
 
-/**
- * Programs are an admin view: only organization owners and admins, and site
- * admins, may read or change them. Coaches and members never see this level.
- */
 async function requireProgramAdmin(
   ctx: QueryCtx | MutationCtx,
   programId: Id<"programs">,
 ) {
   const userId = await requireAuth(ctx);
-  const program = await ctx.db.get(programId);
-  if (!program) {
-    throw new ConvexError("Program not found");
-  }
-  const role = await getEffectiveWorkspaceRole(
-    ctx,
-    userId,
-    program.workspaceId,
-  );
-  if (role !== "owner" && role !== "admin") {
-    throw new ConvexError("Only organization admins can manage programs");
-  }
-  return { userId, program };
+  return await assertProgramAdmin(ctx, userId, programId);
 }
 
 /** Every program in an organization, newest last, with its team count. */

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { fetchQuery } from "convex/nextjs";
 import { Effect } from "effect";
 import { LRUCache } from "lru-cache";
@@ -7,6 +7,7 @@ import { LRUCache } from "lru-cache";
 import { api } from "@amaxa/backend/_generated/api";
 
 import { verifySession } from "../auth/dal";
+import { isOrganizationAdmin } from "../landing";
 import { tryCatch } from "../try-catch";
 
 // Use userId for stable cache key (not accessToken which rotates)
@@ -77,4 +78,23 @@ export async function assertWorkspaceAccess(slug: string) {
   }
 
   return result.data;
+}
+
+/**
+ * Pages above the team (programs, teams, people, templates, settings) are for
+ * organization owners and admins, and site admins. Anyone else is sent to the
+ * organization's landing page, which takes them to their team.
+ */
+export async function assertWorkspaceAdminAccess(slug: string) {
+  const session = await getSession();
+  // A site admin comes back as "owner".
+  const role = await fetchQuery(
+    api.workspaceToUser.getUserRole,
+    { slug },
+    { token: session.accessToken },
+  );
+
+  if (!isOrganizationAdmin(role)) {
+    redirect(`/${slug}`);
+  }
 }

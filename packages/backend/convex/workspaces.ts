@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
-import { isSiteAdmin, requireAuth } from "./permissions";
+import { getEntryRole, isSiteAdmin, requireAuth } from "./permissions";
 import { siteAdminMutation, siteAdminQuery, workspaceMutation, workspaceQuery } from "./custom";
 
 // Slug validation: lowercase, alphanumeric + hyphens, 3-50 chars
@@ -199,18 +199,8 @@ export const getBySlug = query({
       return null;
     }
 
-    if (await isSiteAdmin(ctx, userId)) {
-      return workspace;
-    }
-
-    const membership = await ctx.db
-      .query("workspaceToUser")
-      .withIndex("by_userId_and_workspaceId", (q) =>
-        q.eq("userId", userId).eq("workspaceId", workspace._id),
-      )
-      .unique();
-
-    if (!membership) {
+    // Members, site admins, and people who are only on a team here may enter.
+    if ((await getEntryRole(ctx, userId, workspace._id)) === null) {
       throw new Error("You do not have access to this workspace");
     }
 
@@ -385,6 +375,27 @@ export const listForUser = query({
           workspace,
           role: membership.role,
         });
+      }
+    }
+
+    // Organizations where the person is only on a team, with no membership.
+    const assignments = await ctx.db
+      .query("userToProject")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .collect();
+    const seen = new Set(results.map(({ workspace }) => workspace._id));
+    for (const assignment of assignments) {
+      const project = await ctx.db.get(assignment.projectId);
+      const workspaceId = project
+        ? ctx.db.normalizeId("workspaces", project.workspaceId)
+        : null;
+      if (workspaceId === null || seen.has(workspaceId)) {
+        continue;
+      }
+      seen.add(workspaceId);
+      const workspace = await ctx.db.get(workspaceId);
+      if (workspace && !workspace.deletedAt) {
+        results.push({ workspace, role: "member" });
       }
     }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLandingRedirect } from "@/components/landing/use-landing-redirect";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
 
@@ -9,13 +10,14 @@ import { api } from "@amaxa/backend/_generated/api";
 import { Skeleton } from "@amaxa/ui/skeleton";
 
 import { useAuthContext } from "~/lib/auth/auth-context";
+import { chooseTeamLanding, isOrganizationAdmin } from "~/lib/landing";
 import { ProjectCard } from "./_components/project-card";
 
 export default function Page() {
   const { user, isAdmin: isSiteAdmin } = useAuthContext();
   const { workspace, userRole, isLoading } = useWorkspace();
 
-  const isAdmin = isSiteAdmin || userRole === "admin" || userRole === "owner";
+  const isAdmin = isSiteAdmin || isOrganizationAdmin(userRole);
 
   if (isLoading) {
     return (
@@ -147,6 +149,23 @@ function MemberView({
   const userProjects = (projects ?? []).filter(
     (project) => project.workspaceId === workspace.id,
   );
+
+  // Someone on exactly one team goes straight to it; a coach of several teams
+  // stays here and picks one.
+  const redirecting = useLandingRedirect(
+    chooseTeamLanding({
+      seesAboveTeam: false,
+      workspaceSlug,
+      teamIds: projects ? userProjects.map((project) => project._id) : undefined,
+    }),
+  );
+  if (redirecting) {
+    return (
+      <div className="flex min-h-screen flex-col p-6">
+        <Skeleton className="h-64" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col">

@@ -1,6 +1,10 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { assertUserInProject, requireAuth } from "./permissions";
+import {
+  assertTeamAccess,
+  assertUserInProject,
+  requireAuth,
+} from "./permissions";
 
 /**
  * Create a new edge (connection between tasks)
@@ -60,6 +64,9 @@ export const listForProject = query({
     })
   ),
   handler: async (ctx, args) => {
+    const userId = await requireAuth(ctx);
+    await assertTeamAccess(ctx, userId, args.projectId);
+
     const edges = await ctx.db
       .query("edges")
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))

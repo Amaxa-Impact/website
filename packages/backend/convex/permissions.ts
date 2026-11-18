@@ -1,4 +1,5 @@
 import type { GenericActionCtx, GenericDataModel } from "convex/server";
+import { ConvexError } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -259,6 +260,147 @@ export async function getEffectiveWorkspaceRole(
   }
 
   return await getWorkspaceRole(ctx, userId, workspaceId);
+}
+
+// ---------------------------------------------------------------------------
+// Access by level: organization > program > team.
+//
+// Organization admins (and site admins) see every program and team in their
+// organization. Everyone else is a team user: they see only the teams they are
+// on, and nothing above. There are no program-scoped admins, so program access
+// is organization-admin access.
+// ---------------------------------------------------------------------------
+
+/** How a person reaches a team: as staff above it, or as one of its people. */
+export type AccessLevel = "site" | "organization" | "team";
+
+export interface TeamAccess {
+  level: AccessLevel;
+  /** The person's own role on the team, if they are on it. */
+  teamRole: UserRole | null;
+}
+
+/**
+ * Team (project) access, or null when the person has no stake in it. Site
+ * admins and the organization's owners and admins reach every team in the
+ * organization; anyone else needs to be on the team itself.
+ */
+export async function getTeamAccess(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  projectId: Id<"projects">,
+): Promise<TeamAccess | null> {
+  const project = await ctx.db.get(projectId);
+  if (!project) {
+    return null;
+  }
+
+  const teamRole = await getUserRole(ctx, userId, projectId);
+
+  if (await isSiteAdmin(ctx, userId)) {
+    return { level: "site", teamRole };
+  }
+
+  const orgRole = await getWorkspaceRole(
+    ctx,
+    userId,
+    project.workspaceId as Id<"workspaces">,
+  );
+  if (orgRole === "owner" || orgRole === "admin") {
+    return { level: "organization", teamRole };
+  }
+
+  return teamRole === null ? null : { level: "team", teamRole };
+}
+
+/** Throws unless the person can see this team. */
+export async function assertTeamAccess(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  projectId: Id<"projects">,
+): Promise<TeamAccess> {
+  const access = await getTeamAccess(ctx, userId, projectId);
+  if (!access) {
+    throw new Error("User does not have access to this project");
+  }
+  return access;
+}
+
+/**
+ * Programs are an admin view. Throws unless the person is an owner or admin of
+ * the program's organization (or a site admin). Returns the program.
+ */
+export async function assertProgramAdmin(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  programId: Id<"programs">,
+) {
+  const program = await ctx.db.get(programId);
+  if (!program) {
+    throw new ConvexError("Program not found");
+  }
+  const role = await getEffectiveWorkspaceRole(
+    ctx,
+    userId,
+    program.workspaceId,
+  );
+  if (role !== "owner" && role !== "admin") {
+    throw new ConvexError("Only organization admins can manage programs");
+  }
+  return { userId, program };
+}
+
+/** The teams a person is on inside one organization. */
+export async function listTeamsInWorkspace(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  workspaceId: Id<"workspaces">,
+) {
+  const assignments = await ctx.db
+    .query("userToProject")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .collect();
+  const teams = await Promise.all(
+    assignments.map(async (assignment) => ({
+      assignment,
+      project: await ctx.db.get(assignment.projectId),
+    })),
+  );
+  // Go by the project's own organization, not the copy stored on the row.
+  return teams.flatMap(({ assignment, project }) =>
+    project?.workspaceId === workspaceId
+      ? [{ project, role: assignment.role as UserRole }]
+      : [],
+  );
+}
+
+/**
+ * The role a person has when they enter an organization: their membership role,
+ * "owner" for a site admin, or "member" when they are only on a team in it.
+ * Null means they have no business there.
+ */
+export async function getEntryRole(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  workspaceId: Id<"workspaces">,
+): Promise<WorkspaceRole | null> {
+  const role = await getEffectiveWorkspaceRole(ctx, userId, workspaceId);
+  if (role !== null) {
+    return role;
+  }
+  const teams = await listTeamsInWorkspace(ctx, userId, workspaceId);
+  return teams.length > 0 ? "member" : null;
+}
+
+/** Throws unless the person may enter the organization (see getEntryRole). */
+export async function assertCanEnterWorkspace(
+  ctx: QueryCtx | MutationCtx,
+  userId: string,
+  workspaceId: Id<"workspaces">,
+): Promise<void> {
+  if ((await getEntryRole(ctx, userId, workspaceId)) === null) {
+    throw new Error("User does not have access to this workspace");
+  }
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   assertUserInWorkspace,
   assertWorkspaceAdmin,
   assertWorkspaceOwner,
+  getEntryRole,
   isSiteAdmin,
   requireAuth,
 } from "./permissions";
@@ -228,7 +229,7 @@ export const listUsersForWorkspace = workspaceQuery({
       ),
     }),
   ),
-  role: "member",
+  role: "admin",
   handler: async (ctx) => {
     const workspace = ctx.workspace;
 
@@ -245,6 +246,11 @@ export const listUsersForWorkspace = workspaceQuery({
   },
 });
 
+/**
+ * The caller's role in an organization. Someone who is only on a team in it
+ * (no membership) gets "member", so they can enter and reach their team; a
+ * site admin gets "owner"; anyone else gets null.
+ */
 export const getUserRole = query({
   args: {
     workspaceId: v.optional(v.id("workspaces")),
@@ -267,32 +273,20 @@ export const getUserRole = query({
       return "owner";
     }
 
-    if (args.workspaceId !== undefined) {
-      if (args.workspaceId) {
-        return await getWorkspaceRole(ctx, currentUserId, args.workspaceId);
-      }
+    if (args.workspaceId) {
+      return await getEntryRole(ctx, currentUserId, args.workspaceId);
     }
 
-    if (args.slug !== undefined) {
-      if (typeof args.slug === "string") {
-        const workspace = await ctx.db
-          .query("workspaces")
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          .withIndex("by_slug", (q) => q.eq("slug", args.slug!))
-          .unique();
-        if (!workspace) {
-          throw new ConvexError("Workspace not found");
-        }
-
-        const membership = await ctx.db
-          .query("workspaceToUser")
-          .withIndex("by_userId_and_workspaceId", (q) =>
-            q.eq("userId", currentUserId).eq("workspaceId", workspace._id),
-          )
-          .unique();
-
-        return membership?.role ?? null;
+    const { slug } = args;
+    if (typeof slug === "string") {
+      const workspace = await ctx.db
+        .query("workspaces")
+        .withIndex("by_slug", (q) => q.eq("slug", slug))
+        .unique();
+      if (!workspace) {
+        throw new ConvexError("Workspace not found");
       }
+      return await getEntryRole(ctx, currentUserId, workspace._id);
     }
 
     return null;

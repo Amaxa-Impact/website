@@ -49,7 +49,6 @@ import type * as programFields from "../programFields.js";
 import type * as programs from "../programs.js";
 import type * as projectTemplates from "../projectTemplates.js";
 import type * as projects from "../projects.js";
-import type * as reactFlowExample from "../reactFlowExample.js";
 import type * as schedulingEmail from "../schedulingEmail.js";
 import type * as schedulingInternal from "../schedulingInternal.js";
 import type * as schedulingTokens from "../schedulingTokens.js";
@@ -113,7 +112,6 @@ declare const fullApi: ApiFromModules<{
   programs: typeof programs;
   projectTemplates: typeof projectTemplates;
   projects: typeof projects;
-  reactFlowExample: typeof reactFlowExample;
   schedulingEmail: typeof schedulingEmail;
   schedulingInternal: typeof schedulingInternal;
   schedulingTokens: typeof schedulingTokens;

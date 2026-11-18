@@ -298,7 +298,7 @@ export const listForWorkspace = workspaceQuery({
       ),
     }),
   ),
-  role: "member",
+  role: "admin",
   handler: async (ctx) => {
     const workspaceId = ctx.workspace._id;
 

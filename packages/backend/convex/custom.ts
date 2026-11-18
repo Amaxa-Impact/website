@@ -7,9 +7,9 @@ import { ConvexError, v } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import {
+  assertCanEnterWorkspace,
   assertSiteAdmin,
   assertUserInProject,
-  assertUserInWorkspace,
   assertUserIsCoach,
   assertWorkspaceAdmin,
   assertWorkspaceOwner,
@@ -61,7 +61,7 @@ export const workspaceQuery = customQuery(query, {
     }
 
     if (role === "member") {
-      await assertUserInWorkspace(ctx, userId, workspaceId);
+      await assertCanEnterWorkspace(ctx, userId, workspaceId);
     } else if (role === "admin") {
       await assertWorkspaceAdmin(ctx, userId, workspaceId);
     } else {
@@ -89,7 +89,7 @@ export const workspaceMutation = customMutation(mutation, {
     }
 
     if (role === "member") {
-      await assertUserInWorkspace(ctx, userId, workspaceId);
+      await assertCanEnterWorkspace(ctx, userId, workspaceId);
     } else if (role === "admin") {
       await assertWorkspaceAdmin(ctx, userId, workspaceId);
     } else {

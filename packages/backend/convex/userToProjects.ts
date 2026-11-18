@@ -2,7 +2,11 @@ import { ConvexError, v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import { projectMutation } from "./custom";
-import { assertUserIsCoach, requireAuth } from "./permissions";
+import {
+  assertTeamAccess,
+  assertUserIsCoach,
+  requireAuth,
+} from "./permissions";
 
 /**
  * Assign a user to a project with a role
@@ -18,7 +22,9 @@ export const assign = projectMutation({
   returns: v.id("userToProject"),
   role: "coach",
   handler: async (ctx, args) => {
-    const { userId, projectId, workspaceSlug, role } = args;
+    // projectMutation takes projectId out of args and puts it on ctx.
+    const { userId, workspaceSlug, role } = args;
+    const { projectId } = ctx;
 
     const workspace = await ctx.db
       .query("workspaces")
@@ -29,6 +35,15 @@ export const assign = projectMutation({
 
     if (!workspaceId) {
       throw new ConvexError("Workspace not found");
+    }
+
+    // The slug comes from the caller, so check it is the team's own organization.
+    // Otherwise the row would claim a different organization than the team.
+    const project = await ctx.db.get(projectId);
+    if (project?.workspaceId !== workspaceId) {
+      throw new ConvexError(
+        "A team can only be assigned people in its own organization",
+      );
     }
 
     const existing = await ctx.db
@@ -59,6 +74,9 @@ export const listUsersForProject = query({
     projectId: v.id("projects"),
   },
   handler: async (ctx, args) => {
+    const userId = await requireAuth(ctx);
+    await assertTeamAccess(ctx, userId, args.projectId);
+
     return await ctx.db
       .query("userToProject")
       .withIndex("by_projectId", (q) => q.eq("projectId", args.projectId))
@@ -82,6 +100,9 @@ export const listCoachesForProject = query({
     }),
   ),
   handler: async (ctx, args) => {
+    const userId = await requireAuth(ctx);
+    await assertTeamAccess(ctx, userId, args.projectId);
+
     return await ctx.db
       .query("userToProject")
       .withIndex("by_projectId_and_role", (q) =>
@@ -164,6 +185,9 @@ export const hasAccess = query({
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
+    const callerId = await requireAuth(ctx);
+    await assertTeamAccess(ctx, callerId, args.projectId);
+
     const assignment = await ctx.db
       .query("userToProject")
       .withIndex("by_userId_and_projectId", (q) =>
@@ -185,6 +209,9 @@ export const isCoach = query({
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
+    const callerId = await requireAuth(ctx);
+    await assertTeamAccess(ctx, callerId, args.projectId);
+
     const assignment = await ctx.db
       .query("userToProject")
       .withIndex("by_userId_and_projectId", (q) =>

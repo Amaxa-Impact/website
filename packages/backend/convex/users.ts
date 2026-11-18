@@ -1,9 +1,9 @@
 import { ConvexError, v } from "convex/values";
 
-import type { Doc } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import { requireAuth } from "./permissions";
+import { isSiteAdmin, requireAuth } from "./permissions";
 
 const userOptionValidator = v.object({
   id: v.string(),
@@ -29,6 +29,96 @@ function toUserOption(user: Doc<"users">) {
     lastName: user.lastName,
     profilePictureUrl: user.profilePictureUrl,
   };
+}
+
+/**
+ * Coaches add people to their team, so they can see the organization's people
+ * (names and emails) to pick from. Set to false once adding people is an admin
+ * task; coaches then see only their teammates, like members do.
+ */
+const COACHES_SEE_ORGANIZATION_PEOPLE = true as boolean;
+
+/**
+ * Who `userId` may see: themselves and their teammates; plus everyone in an
+ * organization where they are an admin (or, for now, a coach). Null means
+ * everyone, for site admins. Never anyone from an organization the person has
+ * no stake in.
+ */
+async function visibleAuthIds(
+  ctx: QueryCtx,
+  userId: string,
+): Promise<Set<string> | null> {
+  if (await isSiteAdmin(ctx, userId)) {
+    return null;
+  }
+
+  const visible = new Set<string>([userId]);
+  const wholeOrganizations = new Set<Id<"workspaces">>();
+
+  const assignments = await ctx.db
+    .query("userToProject")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .collect();
+  for (const assignment of assignments) {
+    const teammates = await ctx.db
+      .query("userToProject")
+      .withIndex("by_projectId", (q) => q.eq("projectId", assignment.projectId))
+      .collect();
+    for (const teammate of teammates) {
+      visible.add(teammate.userId);
+    }
+    if (COACHES_SEE_ORGANIZATION_PEOPLE && assignment.role === "coach") {
+      const project = await ctx.db.get(assignment.projectId);
+      const workspaceId = project
+        ? ctx.db.normalizeId("workspaces", project.workspaceId)
+        : null;
+      if (workspaceId !== null) {
+        wholeOrganizations.add(workspaceId);
+      }
+    }
+  }
+
+  const memberships = await ctx.db
+    .query("workspaceToUser")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .collect();
+  for (const membership of memberships) {
+    if (membership.role === "owner" || membership.role === "admin") {
+      wholeOrganizations.add(membership.workspaceId);
+    }
+  }
+
+  for (const workspaceId of wholeOrganizations) {
+    const members = await ctx.db
+      .query("workspaceToUser")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    for (const member of members) {
+      visible.add(member.userId);
+    }
+    const teams = await ctx.db
+      .query("projects")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    for (const team of teams) {
+      const people = await ctx.db
+        .query("userToProject")
+        .withIndex("by_projectId", (q) => q.eq("projectId", team._id))
+        .collect();
+      for (const person of people) {
+        visible.add(person.userId);
+      }
+    }
+  }
+
+  return visible;
+}
+
+async function findByAuthId(ctx: QueryCtx, authId: string) {
+  return await ctx.db
+    .query("users")
+    .withIndex("by_authId", (q) => q.eq("authId", authId))
+    .unique();
 }
 
 export async function upsertUserRecord(
@@ -128,30 +218,38 @@ export const getByAuthId = query({
   },
   returns: v.union(userOptionValidator, v.null()),
   handler: async (ctx, args) => {
-    await requireAuth(ctx);
+    const userId = await requireAuth(ctx);
 
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_authId", (q) => q.eq("authId", args.authId))
-      .unique();
-
-    if (!user) {
+    const visible = await visibleAuthIds(ctx, userId);
+    if (visible !== null && !visible.has(args.authId)) {
       return null;
     }
 
-    return toUserOption(user);
+    const user = await findByAuthId(ctx, args.authId);
+    return user ? toUserOption(user) : null;
   },
 });
 
+/** The people the caller may see (see visibleAuthIds), not every user. */
 export const listAll = query({
   args: {},
   returns: v.array(userOptionValidator),
   handler: async (ctx) => {
-    await requireAuth(ctx);
+    const userId = await requireAuth(ctx);
+    const visible = await visibleAuthIds(ctx, userId);
 
-    const users = await ctx.db.query("users").withIndex("by_email").collect();
+    if (visible === null) {
+      const users = await ctx.db.query("users").withIndex("by_email").collect();
+      return users.map(toUserOption);
+    }
 
-    return users.map(toUserOption);
+    const users = await Promise.all(
+      [...visible].map((authId) => findByAuthId(ctx, authId)),
+    );
+    return users
+      .filter((user): user is Doc<"users"> => user !== null)
+      .sort((a, b) => a.email.localeCompare(b.email))
+      .map(toUserOption);
   },
 });
 
@@ -161,16 +259,14 @@ export const listByAuthIds = query({
   },
   returns: v.array(userOptionValidator),
   handler: async (ctx, args) => {
-    await requireAuth(ctx);
+    const userId = await requireAuth(ctx);
+    const visible = await visibleAuthIds(ctx, userId);
 
-    const uniqueAuthIds = [...new Set(args.authIds)];
+    const uniqueAuthIds = [...new Set(args.authIds)].filter(
+      (authId) => visible === null || visible.has(authId),
+    );
     const users = await Promise.all(
-      uniqueAuthIds.map(async (authId) => {
-        return await ctx.db
-          .query("users")
-          .withIndex("by_authId", (q) => q.eq("authId", authId))
-          .unique();
-      }),
+      uniqueAuthIds.map((authId) => findByAuthId(ctx, authId)),
     );
 
     return users
