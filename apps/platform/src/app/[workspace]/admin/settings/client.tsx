@@ -8,11 +8,9 @@ import { useForm } from "@tanstack/react-form";
 import { type } from "arktype";
 import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
-
 import { toast } from "sonner";
 
 import { api } from "@amaxa/backend/_generated/api";
-import { AdminContainer } from "../_components/admin-container";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +26,8 @@ import { Button } from "@amaxa/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@amaxa/ui/card";
 import { Field, FieldContent, FieldError, FieldLabel } from "@amaxa/ui/field";
 import { Input } from "@amaxa/ui/input";
+
+import { AdminContainer } from "../_components/admin-container";
 
 export function WorkspaceSettingsClient() {
   const { workspace } = useWorkspace();
@@ -67,7 +67,7 @@ function WorkspaceNameForm({ workspace }: { workspace: WorkspaceData }) {
           workspaceSlug: workspace.slug,
           name: value.name.trim(),
         });
-        toast.success("Workspace name updated");
+        toast.success("Organization name updated");
       } catch (error) {
         toast.error(
           error instanceof Error
@@ -81,14 +81,14 @@ function WorkspaceNameForm({ workspace }: { workspace: WorkspaceData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Workspace Settings</CardTitle>
+        <CardTitle>Organization settings</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
           <form.Field name="name">
             {(field) => (
               <Field>
-                <FieldLabel htmlFor={field.name}>Workspace Name</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Organization name</FieldLabel>
                 <FieldContent>
                   <Input
                     id={field.name}
@@ -111,7 +111,7 @@ function WorkspaceNameForm({ workspace }: { workspace: WorkspaceData }) {
           </form.Field>
 
           <Field>
-            <FieldLabel>Workspace Slug</FieldLabel>
+            <FieldLabel>Organization slug</FieldLabel>
             <FieldContent>
               <Input value={workspace.slug} disabled />
               <p className="text-muted-foreground mt-1 text-xs">
@@ -154,7 +154,7 @@ function DangerZone({
     setIsDeleting(true);
     try {
       await deleteWorkspace({ slug: workspaceId });
-      toast.success("Workspace deleted");
+      toast.success("Organization deleted");
       onDeleted();
     } catch (error) {
       toast.error(
@@ -173,7 +173,7 @@ function DangerZone({
       <CardContent>
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-medium">Delete Workspace</p>
+            <p className="font-medium">Delete organization</p>
             <p className="text-muted-foreground text-sm">
               Permanently delete this workspace and all its data
             </p>
@@ -189,7 +189,7 @@ function DangerZone({
             />
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete Workspace?</AlertDialogTitle>
+                <AlertDialogTitle>Delete organization?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete the
                   workspace and remove all associated data.
@@ -202,7 +202,7 @@ function DangerZone({
                   disabled={isDeleting}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
-                  {isDeleting ? "Deleting..." : "Delete Workspace"}
+                  {isDeleting ? "Deleting..." : "Delete organization"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

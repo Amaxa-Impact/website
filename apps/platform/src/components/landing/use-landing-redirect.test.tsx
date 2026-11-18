@@ -16,11 +16,11 @@ vi.mock("next/navigation", () => ({
 describe("useLandingRedirect", () => {
   it("replaces the route and reports a pending redirect", () => {
     const { result } = renderHook(() =>
-      useLandingRedirect({ kind: "redirect", href: "/naamal/project/t1" }),
+      useLandingRedirect({ kind: "redirect", href: "/naamal/team/t1" }),
     );
     expect(result.current).toBe(true);
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenCalledWith("/naamal/project/t1");
+    expect(replace).toHaveBeenCalledWith("/naamal/team/t1");
   });
 
   it("does nothing when the person should stay", () => {

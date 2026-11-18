@@ -25,7 +25,7 @@ export const NavProjects = memo(
       index === 0 ? pathname === url : pathname.startsWith(url);
     return (
       <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-        <SidebarGroupLabel>Project</SidebarGroupLabel>
+        <SidebarGroupLabel>Team</SidebarGroupLabel>
         <SidebarMenu>
           {projects.map((item, index) => (
             <SidebarMenuItem key={item.name}>

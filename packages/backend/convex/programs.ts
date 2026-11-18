@@ -4,7 +4,11 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { workspaceMutation, workspaceQuery } from "./custom";
-import { assertProgramAdmin, requireAuth } from "./permissions";
+import {
+  assertProgramAdmin,
+  assertTeamAccess,
+  requireAuth,
+} from "./permissions";
 import {
   assertValidProgramDates,
   assertValidProgramName,
@@ -166,6 +170,32 @@ export const listTeams = query({
         };
       }),
     );
+  },
+});
+
+/**
+ * What a team's own screens need from its program: the Coach and Member labels
+ * and whether the mentor portal is on. Readable by the team (the rest of a
+ * program is an admin view). A team with no program yet gets the defaults.
+ */
+export const settingsForTeam = query({
+  args: { projectId: v.id("projects") },
+  returns: v.object({
+    coachLabel: v.string(),
+    memberLabel: v.string(),
+    mentorPortalEnabled: v.boolean(),
+  }),
+  handler: async (ctx, args) => {
+    const userId = await requireAuth(ctx);
+    await assertTeamAccess(ctx, userId, args.projectId);
+
+    const project = await ctx.db.get(args.projectId);
+    const program = project?.programId
+      ? await ctx.db.get(project.programId)
+      : null;
+    const { coachLabel, memberLabel, mentorPortalEnabled } =
+      resolveProgramSettings(program?.settings);
+    return { coachLabel, memberLabel, mentorPortalEnabled };
   },
 });
 

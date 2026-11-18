@@ -648,7 +648,7 @@ export function TasksFlowContent() {
     [projectMembers, userNameById],
   );
 
-  const settingsHref = `/${workspace}/project/${projectId}/settings`;
+  const settingsHref = `/${workspace}/team/${projectId}/settings`;
 
   const layoutStyle = useMemo(
     () => ({
@@ -683,7 +683,7 @@ export function TasksFlowContent() {
       <TasksHeader
         onAddTask={() => void addNewTask()}
         othersPresence={othersPresence ?? []}
-        projectName={project.name || "Project"}
+        projectName={project.name || "Team"}
         userRole={userRole}
       />
 
@@ -712,7 +712,7 @@ export function TasksFlowContent() {
           chainView={chainView}
           settingsHref={settingsHref}
           {...(userRole === "coach"
-            ? { setupHref: `/${workspace}/project/${projectId}/setup` }
+            ? { setupHref: `/${workspace}/team/${projectId}/setup` }
             : {})}
           defaultViewport={viewportRef.current ?? undefined}
           initialEdges={initialEdges}

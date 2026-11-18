@@ -33,7 +33,7 @@ export function GuidedSetup() {
   );
   const index = requested === -1 ? 0 : requested;
   const step = SETUP_STEPS[index] ?? SETUP_STEPS[0];
-  const chartHref = `/${workspace}/project/${projectId}/tasks`;
+  const chartHref = `/${workspace}/team/${projectId}/tasks`;
 
   const goTo = (key: SetupStepKey) => {
     router.replace(`?step=${key}`, { scroll: false });

@@ -7,6 +7,7 @@ import {
   IconDots,
   IconPencil,
   IconPlus,
+  IconSettings,
   IconTrash,
 } from "@tabler/icons-react";
 import { useMutation, useQuery } from "convex/react";
@@ -34,6 +35,7 @@ import {
 
 import { describeStaffing, formatProgramDates } from "~/lib/programs";
 import { ProgramDialog } from "../_components/program-dialog";
+import { ProgramSettingsDialog } from "../_components/program-settings-dialog";
 import { CreateTeamDialog, MoveTeamDialog } from "../_components/team-dialogs";
 import { TeamPeopleDialog } from "../_components/team-people-dialog";
 import { AdminContainer } from "../../_components/admin-container";
@@ -57,6 +59,7 @@ export function ProgramDetailClient({
   const removeTeam = useMutation(api.projects.remove);
 
   const [editing, setEditing] = useState(false);
+  const [editingSettings, setEditingSettings] = useState(false);
   const [creating, setCreating] = useState(false);
   const [peopleOf, setPeopleOf] = useState<TeamRef | null>(null);
   const [moving, setMoving] = useState<TeamRef | null>(null);
@@ -107,6 +110,10 @@ export function ProgramDetailClient({
             <IconPencil className="mr-2 h-4 w-4" />
             Edit program
           </Button>
+          <Button variant="outline" onClick={() => setEditingSettings(true)}>
+            <IconSettings className="mr-2 h-4 w-4" />
+            Settings
+          </Button>
           {!isArchived && (
             <Button onClick={() => setCreating(true)}>
               <IconPlus className="mr-2 h-4 w-4" />
@@ -134,6 +141,13 @@ export function ProgramDetailClient({
         open={editing}
         onOpenChange={setEditing}
       />
+      <ProgramSettingsDialog
+        workspaceSlug={workspaceSlug}
+        programId={programId}
+        settings={resolvedSettings}
+        open={editingSettings}
+        onOpenChange={setEditingSettings}
+      />
       <CreateTeamDialog
         workspaceSlug={workspaceSlug}
         programId={programId}
@@ -144,6 +158,7 @@ export function ProgramDetailClient({
       <TeamPeopleDialog
         workspaceSlug={workspaceSlug}
         team={peopleOf}
+        labels={resolvedSettings}
         staffing={
           teams?.find((team) => team.projectId === peopleOf?.projectId)
             ?.staffing
@@ -191,7 +206,7 @@ export function ProgramDetailClient({
                     <TableRow key={team.projectId}>
                       <TableCell className="font-medium">
                         <Link
-                          href={`/${workspaceSlug}/project/${team.projectId}`}
+                          href={`/${workspaceSlug}/team/${team.projectId}`}
                           className="hover:text-primary transition-colors"
                         >
                           {team.name}

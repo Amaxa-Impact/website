@@ -341,7 +341,7 @@ export const seed = internalMutation({
     });
     return {
       projectId,
-      path: `/${workspace.slug}/project/${projectId}/mentor-portal`,
+      path: `/${workspace.slug}/team/${projectId}/mentor-portal`,
     };
   },
 });

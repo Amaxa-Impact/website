@@ -1,5 +1,6 @@
 "use client";
 
+import { useTeamSettings } from "@/components/teams/use-team-settings";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
 import {
@@ -22,6 +23,7 @@ import {
   SidebarRail,
 } from "@amaxa/ui/sidebar";
 
+import { roleLabel } from "~/lib/programs";
 import { useDashboardContext } from "../context";
 import { NavProjects } from "./nav-projects";
 import { NavUser } from "./nav-user";
@@ -35,35 +37,38 @@ export function AppSidebar({
   const { workspace } = useWorkspace();
   const isCoach = userRole === "coach";
   const portalAccess = useQuery(api.mentorPortal.mentors.access, { projectId });
+  const teamSettings = useTeamSettings(projectId);
+  // The program can switch the mentor portal off for its teams.
   const showMentorPortal =
-    portalAccess?.isAdmin === true || Boolean(portalAccess?.mentor);
+    teamSettings.mentorPortalEnabled &&
+    (portalAccess?.isAdmin === true || Boolean(portalAccess?.mentor));
 
   const links = [
     {
       name: "Home",
-      url: `/${workspace.slug}/project/${projectId}`,
+      url: `/${workspace.slug}/team/${projectId}`,
       icon: Layout,
     },
     {
       name: "Tasks",
-      url: `/${workspace.slug}/project/${projectId}/tasks`,
+      url: `/${workspace.slug}/team/${projectId}/tasks`,
       icon: PieChart,
     },
     {
       name: "My tasks",
-      url: `/${workspace.slug}/project/${projectId}/my-tasks`,
+      url: `/${workspace.slug}/team/${projectId}/my-tasks`,
       icon: ListChecks,
     },
     {
       name: "Users",
-      url: `/${workspace.slug}/project/${projectId}/users`,
+      url: `/${workspace.slug}/team/${projectId}/users`,
       icon: MapIcon,
     },
     ...(showMentorPortal
       ? [
           {
             name: "Mentor portal",
-            url: `/${workspace.slug}/project/${projectId}/mentor-portal`,
+            url: `/${workspace.slug}/team/${projectId}/mentor-portal`,
             icon: GraduationCap,
           },
         ]
@@ -72,12 +77,12 @@ export function AppSidebar({
       ? [
           {
             name: "Guided setup",
-            url: `/${workspace.slug}/project/${projectId}/setup`,
+            url: `/${workspace.slug}/team/${projectId}/setup`,
             icon: Wand2,
           },
           {
             name: "Settings",
-            url: `/${workspace.slug}/project/${projectId}/settings`,
+            url: `/${workspace.slug}/team/${projectId}/settings`,
             icon: Settings,
           },
         ]
@@ -94,7 +99,9 @@ export function AppSidebar({
       <SidebarFooter>
         <div className="text-muted-foreground px-2 py-2 text-xs">
           Role:{" "}
-          <span className="font-medium capitalize">{userRole ?? "None"}</span>
+          <span className="font-medium">
+            {userRole ? roleLabel(userRole, teamSettings) : "None"}
+          </span>
         </div>
         <NavUser />
       </SidebarFooter>

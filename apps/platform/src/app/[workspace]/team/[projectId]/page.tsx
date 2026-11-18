@@ -21,7 +21,7 @@ export async function generateMetadata({
 
   if (!accessToken) {
     return {
-      title: "Project Dashboard",
+      title: "Team Dashboard",
       description: "View project dashboard and task overview",
     };
   }
@@ -39,7 +39,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "Project Dashboard",
+      title: "Team Dashboard",
       description: "View project dashboard and task overview",
     };
   }

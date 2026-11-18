@@ -193,3 +193,24 @@ export async function getOrCreateDefaultProgram(
     createdAt: Date.now(),
   });
 }
+
+/**
+ * The critical chain settings a new team starts with: the buffer method and
+ * safe ratio its program sets, and nothing for the ones it leaves unset (those
+ * keep following the engine default). Copied once when the team is made, so
+ * changing the program later does not rewrite existing teams.
+ */
+export async function programCcpmDefaults(
+  ctx: QueryCtx | MutationCtx,
+  programId: Id<"programs">,
+): Promise<{ bufferMethod?: "half" | "rss"; safeRatio?: number }> {
+  const settings = (await ctx.db.get(programId))?.settings;
+  return {
+    ...(settings?.bufferMethod === undefined
+      ? {}
+      : { bufferMethod: settings.bufferMethod }),
+    ...(settings?.safeRatio === undefined
+      ? {}
+      : { safeRatio: settings.safeRatio }),
+  };
+}

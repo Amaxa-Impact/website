@@ -4,7 +4,7 @@ import { requireSiteAdmin } from "@/lib/auth/dal";
 import { WorkspaceUsersClient } from "./client";
 
 export const metadata: Metadata = {
-  title: "Workspace Users",
+  title: "Organization Users",
   description: "Manage workspace members and invitations",
 };
 

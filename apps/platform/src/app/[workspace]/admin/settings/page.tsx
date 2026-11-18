@@ -4,7 +4,7 @@ import { requireSiteAdmin } from "@/lib/auth/dal";
 import { WorkspaceSettingsClient } from "./client";
 
 export const metadata: Metadata = {
-  title: "Workspace Settings",
+  title: "Organization Settings",
   description: "Manage workspace settings",
 };
 

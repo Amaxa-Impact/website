@@ -31,7 +31,7 @@ const getAdminLinks = (workspaceSlug: string): WorkspaceNavLink[] => [
   { href: `/${workspaceSlug}/admin/users`, label: "Manage Users" },
 ];
 
-export const WorkspaceNavbar = memo(function WorkspaceNavbar() {
+export const OrganizationNavbar = memo(function OrganizationNavbar() {
   const { user, isLoading, isAdmin: isSiteAdmin } = useAuthContext();
   const { userRole, workspace } = useWorkspace();
 

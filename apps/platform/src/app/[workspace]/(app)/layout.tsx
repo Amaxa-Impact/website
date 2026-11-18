@@ -2,15 +2,15 @@ import type React from "react";
 
 import { SidebarInset, SidebarProvider } from "@amaxa/ui/sidebar";
 
-import { WorkspaceNavbar } from "./_components/workspace-navbar";
-import { WorkspaceSidebar } from "./_components/workspace-sidebar";
+import { OrganizationNavbar } from "./_components/organization-navbar";
+import { OrganizationSidebar } from "./_components/organization-sidebar";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
-      <WorkspaceSidebar />
+      <OrganizationSidebar />
       <SidebarInset>
-        <WorkspaceNavbar />
+        <OrganizationNavbar />
         {children}
       </SidebarInset>
     </SidebarProvider>

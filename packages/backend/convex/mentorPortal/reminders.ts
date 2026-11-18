@@ -59,7 +59,7 @@ export const sendDue = internalMutation({
             : undefined,
           sessionNumber: session.sessionNumber,
           sessionDate: session.date,
-          logPath: `/${workspace.slug}/project/${project._id}/mentor-portal/log/${session._id}`,
+          logPath: `/${workspace.slug}/team/${project._id}/mentor-portal/log/${session._id}`,
         },
       );
     }

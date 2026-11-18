@@ -7,7 +7,7 @@ import { api } from "@amaxa/backend/_generated/api";
 import { WorkspacesPageClient } from "./client";
 
 export const metadata: Metadata = {
-  title: "Workspaces",
+  title: "Organizations",
   description: "Manage workspaces on the Amaxa Platform",
 };
 

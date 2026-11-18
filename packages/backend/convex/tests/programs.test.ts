@@ -729,3 +729,182 @@ describe("backfillPrograms migration", () => {
     expect(orphan?.programId).toBeUndefined();
   });
 });
+
+describe("a team reads its program's settings", () => {
+  const settingsFor = (env: Env, as: Env["asCoach"]) =>
+    as.query(api.programs.settingsForTeam, { projectId: env.projectId });
+
+  it("falls back to the defaults when the team has no program yet", async () => {
+    const env = await setup();
+    expect(await settingsFor(env, env.asCoach)).toEqual({
+      coachLabel: "Coach",
+      memberLabel: "Member",
+      mentorPortalEnabled: true,
+    });
+  });
+
+  it("falls back to the defaults for a program with no settings", async () => {
+    const env = await setup();
+    const programId = await createProgram(env);
+    await env.asAdmin.mutation(api.programs.assignProject, {
+      projectId: env.projectId,
+      programId,
+    });
+    expect(await settingsFor(env, env.asMember)).toEqual({
+      coachLabel: "Coach",
+      memberLabel: "Member",
+      mentorPortalEnabled: true,
+    });
+  });
+
+  it("returns the program's labels and mentor-portal switch", async () => {
+    const env = await setup();
+    const programId = await env.asAdmin.mutation(api.programs.create, {
+      workspaceSlug: "naamal",
+      name: "AWS training",
+      settings: {
+        coachLabel: "Trainer",
+        memberLabel: "Trainee",
+        mentorPortalEnabled: false,
+        safeRatio: 2,
+      },
+    });
+    await env.asAdmin.mutation(api.programs.assignProject, {
+      projectId: env.projectId,
+      programId,
+    });
+
+    // Only what a team needs: no program name, template or critical chain values.
+    expect(await settingsFor(env, env.asCoach)).toEqual({
+      coachLabel: "Trainer",
+      memberLabel: "Trainee",
+      mentorPortalEnabled: false,
+    });
+    expect(await settingsFor(env, env.asMember)).toEqual({
+      coachLabel: "Trainer",
+      memberLabel: "Trainee",
+      mentorPortalEnabled: false,
+    });
+  });
+
+  it("is readable by the team and its admins, and nobody else", async () => {
+    const env = await setup();
+    await expect(settingsFor(env, env.asAdmin)).resolves.toBeDefined();
+    await expect(settingsFor(env, env.asSiteAdmin)).resolves.toBeDefined();
+    await expect(settingsFor(env, env.asOutsider)).rejects.toThrow();
+    await expect(settingsFor(env, env.asOtherAdmin)).rejects.toThrow();
+  });
+});
+
+describe("new teams inherit the program's critical chain settings", () => {
+  const teamFields = (env: Env, projectId: Id<"projects">) =>
+    env.t.run(async (ctx) => {
+      const project = await ctx.db.get(projectId);
+      return {
+        bufferMethod: project?.bufferMethod,
+        safeRatio: project?.safeRatio,
+      };
+    });
+
+  it("copies the buffer method and safe ratio the program sets", async () => {
+    const env = await setup();
+    const programId = await env.asAdmin.mutation(api.programs.create, {
+      workspaceSlug: "naamal",
+      name: "Cohort",
+      settings: { bufferMethod: "rss", safeRatio: 2 },
+    });
+    const projectId = await env.asAdmin.mutation(api.projects.create, {
+      workspaceSlug: "naamal",
+      name: "New team",
+      description: "",
+      programId,
+    });
+    expect(await teamFields(env, projectId)).toEqual({
+      bufferMethod: "rss",
+      safeRatio: 2,
+    });
+  });
+
+  it("copies only what the program sets, leaving the rest to the engine default", async () => {
+    const env = await setup();
+    const programId = await env.asAdmin.mutation(api.programs.create, {
+      workspaceSlug: "naamal",
+      name: "Cohort",
+      settings: { safeRatio: 3 },
+    });
+    const projectId = await env.asAdmin.mutation(api.projects.create, {
+      workspaceSlug: "naamal",
+      name: "New team",
+      description: "",
+      programId,
+    });
+    expect(await teamFields(env, projectId)).toEqual({
+      bufferMethod: undefined,
+      safeRatio: 3,
+    });
+  });
+
+  it("copies nothing from a program with no settings", async () => {
+    const env = await setup();
+    const projectId = await env.asAdmin.mutation(api.projects.create, {
+      workspaceSlug: "naamal",
+      name: "New team",
+      description: "",
+    });
+    expect(await teamFields(env, projectId)).toEqual({
+      bufferMethod: undefined,
+      safeRatio: undefined,
+    });
+  });
+
+  it("also applies to teams made from a template", async () => {
+    const env = await setup();
+    const programId = await env.asAdmin.mutation(api.programs.create, {
+      workspaceSlug: "naamal",
+      name: "Cohort",
+      settings: { bufferMethod: "rss", safeRatio: 2.5 },
+    });
+    const templateId = await env.t.run((ctx) =>
+      ctx.db.insert("projectTemplates", {
+        name: "T",
+        isPublic: false,
+        createdBy: "ws_admin",
+        workspaceId: env.workspaceId,
+      }),
+    );
+    const projectId = await env.asAdmin.mutation(
+      api.projects.createFromTemplate,
+      {
+        workspaceSlug: "naamal",
+        templateId,
+        name: "From template",
+        description: "",
+        programId,
+      },
+    );
+    expect(await teamFields(env, projectId)).toEqual({
+      bufferMethod: "rss",
+      safeRatio: 2.5,
+    });
+  });
+
+  it("does not change teams that already exist when settings change later", async () => {
+    const env = await setup();
+    const programId = await env.asAdmin.mutation(api.programs.create, {
+      workspaceSlug: "naamal",
+      name: "Cohort",
+      settings: { safeRatio: 2 },
+    });
+    const projectId = await env.asAdmin.mutation(api.projects.create, {
+      workspaceSlug: "naamal",
+      name: "New team",
+      description: "",
+      programId,
+    });
+    await env.asAdmin.mutation(api.programs.update, {
+      programId,
+      settings: { safeRatio: 4 },
+    });
+    expect((await teamFields(env, projectId)).safeRatio).toBe(2);
+  });
+});

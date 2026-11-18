@@ -21,7 +21,7 @@ export function HomePage({
     <div className="bg-background flex flex-col gap-6 p-6">
       <div>
         <h1 className="text-3xl font-bold">{project.name}</h1>
-        <p className="text-muted-foreground">Project Dashboard</p>
+        <p className="text-muted-foreground">Team dashboard</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

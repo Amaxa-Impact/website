@@ -19,7 +19,7 @@ interface NavLink {
 const baseLinks: NavLink[] = [{ href: "/", label: "Home" }];
 
 const adminLinks: NavLink[] = [
-  { href: "/workspaces", label: "Workspaces", adminOnly: true },
+  { href: "/workspaces", label: "Organizations", adminOnly: true },
   { href: "/applications", label: "Applications", adminOnly: true },
 ];
 

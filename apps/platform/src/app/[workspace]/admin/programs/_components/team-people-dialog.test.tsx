@@ -73,12 +73,16 @@ beforeEach(() => {
   ]);
 });
 
-const open = (staffing?: { coachesNeeded: number; membersNeeded: number }) =>
+const open = (
+  staffing?: { coachesNeeded: number; membersNeeded: number },
+  labels?: { coachLabel: string; memberLabel: string },
+) =>
   render(
     <TeamPeopleDialog
       workspaceSlug="naamal"
       team={team}
       staffing={staffing}
+      labels={labels}
       onClose={vi.fn()}
     />,
   );
@@ -196,6 +200,13 @@ describe("TeamPeopleDialog", () => {
         .getAllByRole<HTMLButtonElement>("button", { name: "Remove" })
         .map((b) => b.disabled),
     ).toEqual([false, false, false]);
+  });
+
+  it("uses the program's words in the role menus", () => {
+    open(undefined, { coachLabel: "Trainer", memberLabel: "Trainee" });
+    expect(screen.getAllByRole("option", { name: "Trainer" })).toHaveLength(3);
+    expect(screen.getAllByRole("option", { name: "Trainee" })).toHaveLength(3);
+    expect(screen.queryByRole("option", { name: "Coach" })).toBeNull();
   });
 
   it("says so when the team is empty", () => {

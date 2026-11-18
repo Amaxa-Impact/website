@@ -21,7 +21,7 @@ export async function generateMetadata({
 
   if (!accessToken) {
     return {
-      title: "Project Users",
+      title: "Team People",
       description: "Manage project members and their roles",
     };
   }
@@ -39,7 +39,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "Project Users",
+      title: "Team People",
       description: "Manage project members and their roles",
     };
   }

@@ -60,11 +60,9 @@ export function BreadcrumbHeader() {
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbLink
-                render={
-                  <Link href={`/${workspace.slug}/project/${projectId}`} />
-                }
+                render={<Link href={`/${workspace.slug}/team/${projectId}`} />}
               >
-                {project.name || "No Project Found"}
+                {project.name || "No team found"}
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />

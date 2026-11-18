@@ -11,7 +11,7 @@ import { Skeleton } from "@amaxa/ui/skeleton";
 
 import { useAuthContext } from "~/lib/auth/auth-context";
 import { chooseTeamLanding, isOrganizationAdmin } from "~/lib/landing";
-import { ProjectCard } from "./_components/project-card";
+import { TeamCard } from "./_components/team-card";
 
 export default function Page() {
   const { user, isAdmin: isSiteAdmin } = useAuthContext();
@@ -100,7 +100,7 @@ function AdminView({
                 {projects.map((project) => (
                   <Link
                     key={project._id}
-                    href={`/${workspaceSlug}/project/${project._id}`}
+                    href={`/${workspaceSlug}/team/${project._id}`}
                     className="bg-card hover:border-primary/40 border-border group flex flex-col rounded-lg border p-6 transition-all hover:shadow-lg"
                   >
                     <h3 className="group-hover:text-primary mb-2 text-lg font-semibold transition-colors">
@@ -113,7 +113,7 @@ function AdminView({
                 ))}
               </div>
             ) : (
-              <EmptyProjectsState />
+              <EmptyTeamsState />
             )}
           </div>
 
@@ -183,13 +183,13 @@ function MemberView({
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-xl font-medium">Your Projects</h2>
+            <h2 className="text-xl font-medium">Your teams</h2>
             {!projects ? (
               <Skeleton className="h-64" />
             ) : userProjects.length > 0 ? (
               <div className="space-y-6">
                 {userProjects.map((project) => (
-                  <ProjectCard
+                  <TeamCard
                     key={project._id}
                     projectId={project._id}
                     name={project.name}
@@ -200,7 +200,7 @@ function MemberView({
                 ))}
               </div>
             ) : (
-              <EmptyProjectsState />
+              <EmptyTeamsState />
             )}
           </div>
         </div>
@@ -209,7 +209,7 @@ function MemberView({
   );
 }
 
-function EmptyProjectsState() {
+function EmptyTeamsState() {
   return (
     <div className="bg-muted/30 border-border flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
       <div className="text-muted-foreground mb-4 text-6xl">
@@ -228,10 +228,10 @@ function EmptyProjectsState() {
           <path d="M14 2v4a2 2 0 0 0 2 2h4" />
         </svg>
       </div>
-      <h3 className="mb-2 text-xl font-semibold">No projects yet</h3>
+      <h3 className="mb-2 text-xl font-semibold">No teams yet</h3>
       <p className="text-muted-foreground max-w-md text-center">
-        {`You don't have any projects in this workspace yet. Contact your workspace
-        admin to get assigned to a project.`}
+        {`You aren't on any team in this organization yet. Ask an organization
+        admin to add you to a team.`}
       </p>
     </div>
   );

@@ -15,7 +15,7 @@ Organization  ─┬─ Program  ─┬─ Team  ─── Project (exactly one)
 | **Organization**       | A customer: ámaxa, Naamal, …                                                                     | `workspaces` table, `/{slug}`                                          |
 | **Program**            | A course or cohort run by an organization, with its own settings. Has 1+ teams. Admin-only view. | `programs` table; a team's `projects.programId` points at it (Phase 1) |
 | **Team**               | A group working together: 1+ coaches and 2+ members.                                             | The project's `userToProject` rows                                     |
-| **Project**            | The team's workspace: tasks, critical chain, dashboard. Exactly one per team.                    | `projects` table, `/{slug}/project/{id}`                               |
+| **Project**            | The team's workspace: tasks, critical chain, dashboard. Exactly one per team.                    | `projects` table, `/{slug}/team/{id}`                                  |
 | **Coach**              | Trainer or coach of a team. May coach several teams.                                             | `userToProject.role = "coach"`                                         |
 | **Member**             | A participant on a team.                                                                         | `userToProject.role = "member"`                                        |
 | **Organization admin** | Sees every program and team in the organization.                                                 | `workspaceToUser.role` owner or admin                                  |
@@ -128,4 +128,36 @@ A team should have **at least 1 coach and 2 members** (`MIN_COACHES`,
   New team dialog (`coachUserIds`), or add coaches afterwards. Each must be a
   known user.
 
-Not yet: the per-program settings screen and the renames (Phase 5).
+## Program settings and renames (Phase 5)
+
+**Settings** (program page, Settings button). Stored on the program; the screen
+only stores values that differ from the defaults, so an untouched program keeps
+following them.
+
+| Setting                   | Effect                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buffer method, safe ratio | Copied onto each **new** team when it is created. Existing teams are not rewritten.                                                                     |
+| Mentor portal on/off      | Hides the Mentor portal link in the team's sidebar when off.                                                                                            |
+| Coach / Member labels     | The program's words for the roles (for example Trainer, Trainee) in the sidebar, the team People page, the add-person form and the admin people dialog. |
+| Default template          | Preselected in New team.                                                                                                                                |
+
+"Reset to defaults" clears them all. A team reads its own program's labels and
+mentor-portal switch through `programs.settingsForTeam`; the rest of a program
+stays an admin view.
+
+**URLs.** A team's pages are now `/{org}/team/{id}/...`. Old
+`/{org}/project/...` links redirect there (a temporary redirect in
+`next.config.ts`, keeping the page and query string), including links in older
+emails and mentor invitations.
+
+**Wording.** The UI says Organization, Program, Team (and "organization admin",
+"team coach"). "Project buffer" is unchanged: it is critical chain terminology,
+not the old name for a team. Renamed components: `OrganizationCard`,
+`OrganizationSidebar`, `OrganizationNavbar`, `OrganizationNav` (admin tabs),
+`TeamCard`.
+
+**Still named for the old terms in code** (not visible to users; renaming them
+would touch many files for no gain): the Convex tables `workspaces`,
+`workspaceToUser`, `projects`, `userToProject`; the `useWorkspace` hook and
+`WorkspaceProvider`; the `[workspace]` and `[projectId]` route parameters; and
+the `/workspaces` page URL (site admins' list of organizations).

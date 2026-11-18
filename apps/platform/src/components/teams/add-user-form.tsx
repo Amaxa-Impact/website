@@ -37,14 +37,19 @@ import {
   FieldLabel,
 } from "@amaxa/ui/field";
 
+import { roleLabel } from "~/lib/programs";
+
 const formSchema = type({
   userId: "string > 1",
   role: type.enumerated("coach", "member"),
 });
 
-const roleOptions: { label: string; value: "member" | "coach" }[] = [
-  { label: "Member", value: "member" },
-  { label: "Coach", value: "coach" },
+const roleOptionsFor = (labels?: {
+  coachLabel: string;
+  memberLabel: string;
+}): { label: string; value: "member" | "coach" }[] => [
+  { label: roleLabel("member", labels), value: "member" },
+  { label: roleLabel("coach", labels), value: "coach" },
 ];
 
 export function AddUserForm({
@@ -53,13 +58,17 @@ export function AddUserForm({
   open,
   onOpenChange,
   existingUserIds,
+  labels,
 }: {
   projectId: Id<"projects">;
   workspaceSlug: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   existingUserIds?: string[];
+  /** The program's words for Coach and Member. */
+  labels?: { coachLabel: string; memberLabel: string };
 }) {
+  const roleOptions = roleOptionsFor(labels);
   const assignUser = useMutation(api.userToProjects.assign);
   const allUsers = useQuery(api.users.listAll, {}) as UserOption[] | undefined;
 

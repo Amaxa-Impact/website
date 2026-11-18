@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@amaxa/ui/badge";
 
-interface ProjectCardProps {
+interface TeamCardProps {
   projectId: string;
   name: string;
   description: string;
@@ -11,16 +11,16 @@ interface ProjectCardProps {
   workspaceSlug: string | undefined;
 }
 
-export const ProjectCard = memo(function ProjectCard({
+export const TeamCard = memo(function TeamCard({
   projectId,
   name,
   description,
   role,
   workspaceSlug,
-}: ProjectCardProps) {
+}: TeamCardProps) {
   return (
     <Link
-      href={`/${workspaceSlug}/project/${projectId}`}
+      href={`/${workspaceSlug}/team/${projectId}`}
       className="bg-card hover:border-primary/40 border-border group flex flex-col rounded-lg border p-6 transition-all hover:shadow-lg"
     >
       <div className="mb-4 flex items-start justify-between">

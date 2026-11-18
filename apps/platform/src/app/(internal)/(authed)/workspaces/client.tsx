@@ -45,7 +45,7 @@ export function WorkspacesPageClient({
   return (
     <div className="flex h-full flex-col">
       <div className="bg-background/95 border-border/50 sticky top-0 z-10 flex flex-row items-center justify-between border-b p-6 backdrop-blur-sm">
-        <h1 className="text-xl font-bold">Workspaces</h1>
+        <h1 className="text-xl font-bold">Organizations</h1>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger render={<Button size="sm" />}>
             <Plus className="mr-2 h-4 w-4" />
@@ -155,7 +155,7 @@ function CreateWorkspaceDialog({ onSuccess }: { onSuccess: () => void }) {
           name: value.name.trim(),
           slug,
         });
-        toast.success("Workspace created successfully");
+        toast.success("Organization created successfully");
         form.reset();
         onSuccess();
       } catch (error) {
@@ -180,7 +180,7 @@ function CreateWorkspaceDialog({ onSuccess }: { onSuccess: () => void }) {
   return (
     <div>
       <DialogHeader>
-        <DialogTitle>Create Workspace</DialogTitle>
+        <DialogTitle>Create organization</DialogTitle>
         <DialogDescription>
           Create a new workspace to organize teams and projects.
         </DialogDescription>
@@ -266,7 +266,7 @@ function CreateWorkspaceDialog({ onSuccess }: { onSuccess: () => void }) {
               onClick={() => void form.handleSubmit()}
               type="button"
             >
-              {isSubmitting ? "Creating..." : "Create Workspace"}
+              {isSubmitting ? "Creating..." : "Create organization"}
             </Button>
           )}
         </form.Subscribe>

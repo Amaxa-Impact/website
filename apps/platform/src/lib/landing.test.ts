@@ -22,7 +22,7 @@ describe("chooseTeamLanding", () => {
   it("sends someone on one team straight to it", () => {
     expect(chooseTeamLanding({ ...base, teamIds: ["team1"] })).toEqual({
       kind: "redirect",
-      href: "/naamal/project/team1",
+      href: "/naamal/team/team1",
     });
   });
 

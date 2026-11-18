@@ -6,7 +6,10 @@ import {
   formatProgramDates,
   movablePrograms,
   pluralize,
+  roleLabel,
+  settingsToForm,
   validateProgramForm,
+  validateSettingsForm,
 } from "./programs";
 
 const blank = { name: "", description: "", startDate: "", endDate: "" };
@@ -156,5 +159,113 @@ describe("describeStaffing", () => {
     expect(describeStaffing({ coachesNeeded: 1, membersNeeded: 2 })).toBe(
       "Needs a coach and 2 members",
     );
+  });
+});
+
+describe("program settings form", () => {
+  const defaults = {
+    bufferMethod: "half" as const,
+    safeRatio: 1.5,
+    mentorPortalEnabled: true,
+    coachLabel: "Coach",
+    memberLabel: "Member",
+  };
+
+  it("starts from the program's resolved settings", () => {
+    expect(
+      settingsToForm({ ...defaults, safeRatio: 2, defaultTemplateId: "t1" }),
+    ).toEqual({
+      bufferMethod: "half",
+      safeRatio: "2",
+      mentorPortalEnabled: true,
+      coachLabel: "Coach",
+      memberLabel: "Member",
+      defaultTemplateId: "t1",
+    });
+    expect(settingsToForm(defaults).defaultTemplateId).toBe("");
+  });
+
+  it("stores nothing when nothing differs from the defaults", () => {
+    expect(validateSettingsForm(settingsToForm(defaults))).toEqual({
+      ok: true,
+      value: {},
+    });
+  });
+
+  it("stores only what was changed", () => {
+    const form = {
+      ...settingsToForm(defaults),
+      bufferMethod: "rss" as const,
+      safeRatio: "2.5",
+      mentorPortalEnabled: false,
+      coachLabel: " Trainer ",
+      memberLabel: "Trainee",
+      defaultTemplateId: "t1",
+    };
+    expect(validateSettingsForm(form)).toEqual({
+      ok: true,
+      value: {
+        bufferMethod: "rss",
+        safeRatio: 2.5,
+        mentorPortalEnabled: false,
+        coachLabel: "Trainer",
+        memberLabel: "Trainee",
+        defaultTemplateId: "t1",
+      },
+    });
+  });
+
+  it("treats a blank label as the default", () => {
+    const form = { ...settingsToForm(defaults), coachLabel: "  " };
+    expect(validateSettingsForm(form)).toEqual({ ok: true, value: {} });
+  });
+
+  it.each(["", "  ", "abc", "0.9", "0", "-2", "Infinity"])(
+    "rejects a safe ratio of %j",
+    (safeRatio) => {
+      const result = validateSettingsForm({
+        ...settingsToForm(defaults),
+        safeRatio,
+      });
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.errors.safeRatio).toBeDefined();
+    },
+  );
+
+  it("accepts a ratio of exactly 1", () => {
+    expect(
+      validateSettingsForm({ ...settingsToForm(defaults), safeRatio: "1" }),
+    ).toEqual({ ok: true, value: { safeRatio: 1 } });
+  });
+
+  it("rejects labels over 30 characters", () => {
+    const result = validateSettingsForm({
+      ...settingsToForm(defaults),
+      coachLabel: "x".repeat(31),
+      memberLabel: "y".repeat(31),
+    });
+    expect(!result.ok && Object.keys(result.errors).sort()).toEqual([
+      "coachLabel",
+      "memberLabel",
+    ]);
+    expect(
+      validateSettingsForm({
+        ...settingsToForm(defaults),
+        coachLabel: "x".repeat(30),
+      }).ok,
+    ).toBe(true);
+  });
+});
+
+describe("roleLabel", () => {
+  it("uses the program's own words", () => {
+    const labels = { coachLabel: "Trainer", memberLabel: "Trainee" };
+    expect(roleLabel("coach", labels)).toBe("Trainer");
+    expect(roleLabel("member", labels)).toBe("Trainee");
+  });
+
+  it("falls back to Coach and Member", () => {
+    expect(roleLabel("coach")).toBe("Coach");
+    expect(roleLabel("member")).toBe("Member");
   });
 });

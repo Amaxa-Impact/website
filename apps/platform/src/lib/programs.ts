@@ -1,3 +1,5 @@
+import { DEFAULT_PROGRAM_SETTINGS } from "@amaxa/backend/programFields";
+
 /** Small pure helpers for the program and team admin screens. */
 
 export interface ProgramFormValues {
@@ -138,4 +140,130 @@ export function describeStaffing(staffing: {
       : null,
   ].filter((part): part is string => part !== null);
   return parts.length === 0 ? null : `Needs ${parts.join(" and ")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Program settings
+// ---------------------------------------------------------------------------
+
+const MAX_LABEL_LENGTH = 30;
+
+/** A program's settings with every default filled in (programs.get). */
+export interface ResolvedSettings {
+  defaultTemplateId?: string;
+  bufferMethod: "half" | "rss";
+  safeRatio: number;
+  mentorPortalEnabled: boolean;
+  coachLabel: string;
+  memberLabel: string;
+}
+
+export interface SettingsForm {
+  bufferMethod: "half" | "rss";
+  /** Text, so a half-typed number is not lost. */
+  safeRatio: string;
+  mentorPortalEnabled: boolean;
+  coachLabel: string;
+  memberLabel: string;
+  /** "" for none. */
+  defaultTemplateId: string;
+}
+
+export interface StoredSettings {
+  defaultTemplateId?: string;
+  bufferMethod?: "half" | "rss";
+  safeRatio?: number;
+  mentorPortalEnabled?: boolean;
+  coachLabel?: string;
+  memberLabel?: string;
+}
+
+export type SettingsFormResult =
+  | { ok: true; value: StoredSettings }
+  | {
+      ok: false;
+      errors: Partial<
+        Record<"safeRatio" | "coachLabel" | "memberLabel", string>
+      >;
+    };
+
+export function settingsToForm(resolved: ResolvedSettings): SettingsForm {
+  return {
+    bufferMethod: resolved.bufferMethod,
+    safeRatio: String(resolved.safeRatio),
+    mentorPortalEnabled: resolved.mentorPortalEnabled,
+    coachLabel: resolved.coachLabel,
+    memberLabel: resolved.memberLabel,
+    defaultTemplateId: resolved.defaultTemplateId ?? "",
+  };
+}
+
+/**
+ * Checks the settings form the way the backend does, and works out what to
+ * store. Only values that differ from the defaults are stored, so a program
+ * that never changes a setting keeps following the defaults.
+ */
+export function validateSettingsForm(form: SettingsForm): SettingsFormResult {
+  const errors: Partial<
+    Record<"safeRatio" | "coachLabel" | "memberLabel", string>
+  > = {};
+
+  const safeRatio = Number(form.safeRatio);
+  if (
+    form.safeRatio.trim() === "" ||
+    !Number.isFinite(safeRatio) ||
+    safeRatio < 1
+  ) {
+    errors.safeRatio = "The safe ratio must be a number, 1 or more";
+  }
+
+  const coachLabel = form.coachLabel.trim();
+  const memberLabel = form.memberLabel.trim();
+  if (coachLabel.length > MAX_LABEL_LENGTH) {
+    errors.coachLabel = `Keep it to ${MAX_LABEL_LENGTH} characters or fewer`;
+  }
+  if (memberLabel.length > MAX_LABEL_LENGTH) {
+    errors.memberLabel = `Keep it to ${MAX_LABEL_LENGTH} characters or fewer`;
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+
+  const value: StoredSettings = {};
+  if (form.defaultTemplateId !== "") {
+    value.defaultTemplateId = form.defaultTemplateId;
+  }
+  if (form.bufferMethod !== DEFAULT_PROGRAM_SETTINGS.bufferMethod) {
+    value.bufferMethod = form.bufferMethod;
+  }
+  if (safeRatio !== DEFAULT_PROGRAM_SETTINGS.safeRatio) {
+    value.safeRatio = safeRatio;
+  }
+  if (
+    form.mentorPortalEnabled !== DEFAULT_PROGRAM_SETTINGS.mentorPortalEnabled
+  ) {
+    value.mentorPortalEnabled = form.mentorPortalEnabled;
+  }
+  if (coachLabel !== "" && coachLabel !== DEFAULT_PROGRAM_SETTINGS.coachLabel) {
+    value.coachLabel = coachLabel;
+  }
+  if (
+    memberLabel !== "" &&
+    memberLabel !== DEFAULT_PROGRAM_SETTINGS.memberLabel
+  ) {
+    value.memberLabel = memberLabel;
+  }
+  return { ok: true, value };
+}
+
+/** What this program calls a role: its own label, or "Coach" / "Member". */
+export function roleLabel(
+  role: "coach" | "member",
+  labels?: { coachLabel: string; memberLabel: string },
+): string {
+  if (role === "coach") {
+    return labels?.coachLabel ?? DEFAULT_PROGRAM_SETTINGS.coachLabel;
+  }
+  return labels?.memberLabel ?? DEFAULT_PROGRAM_SETTINGS.memberLabel;
 }

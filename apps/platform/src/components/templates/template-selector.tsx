@@ -27,9 +27,9 @@ export function TemplateSelector({
   });
   const selectedTemplateLabel =
     value === blankTemplateValue
-      ? "Blank project"
-      : templates?.find((template) => template._id === value)?.name ??
-        (templates === undefined ? "Loading template..." : "Template");
+      ? "Blank team"
+      : (templates?.find((template) => template._id === value)?.name ??
+        (templates === undefined ? "Loading template..." : "Template"));
 
   return (
     <div className="space-y-2">
@@ -48,7 +48,7 @@ export function TemplateSelector({
           <SelectValue>{selectedTemplateLabel}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={blankTemplateValue}>Blank project</SelectItem>
+          <SelectItem value={blankTemplateValue}>Blank team</SelectItem>
           {(templates ?? []).map((template) => (
             <SelectItem key={template._id} value={template._id}>
               {template.name}

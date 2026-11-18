@@ -33,7 +33,7 @@ export function chooseTeamLanding(input: {
   }
   return {
     kind: "redirect",
-    href: `/${workspaceSlug}/project/${teamIds[0]}`,
+    href: `/${workspaceSlug}/team/${teamIds[0]}`,
   };
 }
 

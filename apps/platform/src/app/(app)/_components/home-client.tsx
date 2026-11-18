@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "@amaxa/backend/_generated/api";
 
 import { InvitationCard } from "./invitation-card";
-import { WorkspaceCard } from "./workspace-card";
+import { OrganizationCard } from "./organization-card";
 
 export function HomeClient() {
   const workspaces = useQuery(api.workspaces.listForUser, {});
@@ -21,7 +21,10 @@ export function HomeClient() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {["workspace-a", "workspace-b", "workspace-c"].map(
               (workspaceSkeletonId) => (
-                <div key={workspaceSkeletonId} className="bg-muted h-24 rounded-lg" />
+                <div
+                  key={workspaceSkeletonId}
+                  className="bg-muted h-24 rounded-lg"
+                />
               ),
             )}
           </div>
@@ -35,12 +38,12 @@ export function HomeClient() {
 
   return (
     <div className="container mx-auto max-w-4xl px-6 py-8">
-      <h1 className="mb-8 text-2xl font-semibold">Your Workspaces</h1>
+      <h1 className="mb-8 text-2xl font-semibold">Your organizations</h1>
 
       {hasWorkspaces ? (
         <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {workspaces.map(({ workspace, role }) => (
-            <WorkspaceCard
+            <OrganizationCard
               key={workspace._id}
               workspace={workspace}
               role={role}
@@ -48,7 +51,7 @@ export function HomeClient() {
           ))}
         </div>
       ) : (
-        <EmptyWorkspacesState hasInvitations={hasInvitations} />
+        <EmptyOrganizationsState hasInvitations={hasInvitations} />
       )}
 
       {hasInvitations && (
@@ -65,7 +68,11 @@ export function HomeClient() {
   );
 }
 
-function EmptyWorkspacesState({ hasInvitations }: { hasInvitations: boolean }) {
+function EmptyOrganizationsState({
+  hasInvitations,
+}: {
+  hasInvitations: boolean;
+}) {
   return (
     <div className="bg-muted/30 border-border flex flex-col items-center justify-center rounded-lg border border-dashed py-12">
       <div className="text-muted-foreground mb-2 text-4xl">
@@ -86,11 +93,11 @@ function EmptyWorkspacesState({ hasInvitations }: { hasInvitations: boolean }) {
           <rect width="7" height="5" x="3" y="16" rx="1" />
         </svg>
       </div>
-      <h3 className="mb-1 text-lg font-medium">No workspaces yet</h3>
+      <h3 className="mb-1 text-lg font-medium">No organizations yet</h3>
       <p className="text-muted-foreground text-sm">
         {hasInvitations
           ? "Accept an invitation below to get started"
-          : "You'll see your workspaces here once you're added to one"}
+          : "You'll see your organizations here once you're added to one"}
       </p>
     </div>
   );

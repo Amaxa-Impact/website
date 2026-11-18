@@ -136,13 +136,15 @@ vi.mock("../_components/team-people-dialog", () => ({
   TeamPeopleDialog: ({
     team,
     staffing,
+    labels,
   }: {
     team: { name: string } | null;
     staffing?: { coachesNeeded: number };
+    labels?: { coachLabel: string };
   }) =>
     team ? (
       <div data-testid="people-dialog">
-        {team.name}:{staffing?.coachesNeeded}
+        {team.name}:{staffing?.coachesNeeded}:{labels?.coachLabel}
       </div>
     ) : null,
 }));
@@ -186,7 +188,10 @@ beforeEach(() => {
   mutations.clear();
   vi.clearAllMocks();
   queries.set("users.listAll", [{ id: "u1", email: "ada@example.com" }]);
-  queries.set("programs.get", summary({ description: "Spring cohort" }));
+  queries.set(
+    "programs.get",
+    summary({ description: "Spring cohort" }, { coachLabel: "Trainer" }),
+  );
   queries.set("programs.listTeams", [team()]);
   queries.set("programs.listByWorkspace", [
     { program: summary().program, resolvedSettings: {}, teamCount: 1 },
@@ -210,7 +215,7 @@ describe("ProgramDetailClient", () => {
     expect(screen.getByRole("heading", { name: "AWS training" })).toBeTruthy();
     expect(screen.getByText(/Spring cohort/)).toBeTruthy();
     const link = screen.getByRole("link", { name: "Team Orca" });
-    expect(link.getAttribute("href")).toBe("/naamal/project/t1");
+    expect(link.getAttribute("href")).toBe("/naamal/team/t1");
     const row = link.closest("tr");
     expect(row?.textContent).toContain("1");
     expect(row?.textContent).toContain("3");
@@ -286,6 +291,13 @@ describe("ProgramDetailClient", () => {
     expect(screen.getByText(/at least one coach and two members/)).toBeTruthy();
   });
 
+  it("opens the program's settings", () => {
+    renderPage();
+    expect(screen.queryByText("Program settings")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByText("Program settings")).toBeTruthy();
+  });
+
   it("flags a team that is short of people, and says what it needs", () => {
     queries.set("programs.listTeams", [
       team(),
@@ -315,7 +327,9 @@ describe("ProgramDetailClient", () => {
     ]);
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Manage people" }));
-    expect(screen.getByTestId("people-dialog").textContent).toBe("Team Orca:1");
+    expect(screen.getByTestId("people-dialog").textContent).toBe(
+      "Team Orca:1:Trainer",
+    );
   });
 
   it("starts from the program's default template", async () => {
@@ -372,7 +386,7 @@ describe("ProgramDetailClient", () => {
     if (!narwhal) throw new Error("expected two teams");
     fireEvent.click(narwhal);
     expect(screen.getByTestId("people-dialog").textContent).toBe(
-      "Team Narwhal:0",
+      "Team Narwhal:0:Trainer",
     );
   });
 

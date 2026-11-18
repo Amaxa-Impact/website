@@ -31,7 +31,7 @@ export function AcceptMentorInvite({
     started.current = true;
     accept({ token, timezone: getDefaultTimezone() })
       .then(({ workspaceSlug, projectId }) => {
-        router.replace(`/${workspaceSlug}/project/${projectId}/mentor-portal`);
+        router.replace(`/${workspaceSlug}/team/${projectId}/mentor-portal`);
       })
       .catch((e: unknown) => {
         setError(

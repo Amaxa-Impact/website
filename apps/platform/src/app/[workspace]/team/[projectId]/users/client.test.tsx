@@ -18,6 +18,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@amaxa/backend/_generated/api", () => ({
   api: {
     projects: { canManage: "projects.canManage" },
+    programs: { settingsForTeam: "programs.settingsForTeam" },
     users: { listAll: "users.listAll" },
     userToProjects: {
       listUsersForProject: "userToProjects.listUsersForProject",
@@ -47,6 +48,11 @@ beforeEach(() => {
   state.isSiteAdmin = false;
   state.organizationRole = "member";
   queries.set("projects.canManage", true);
+  queries.set("programs.settingsForTeam", {
+    coachLabel: "Coach",
+    memberLabel: "Member",
+    mentorPortalEnabled: true,
+  });
   queries.set("users.listAll", [{ id: "u1", email: "ada@example.com" }]);
   queries.set("userToProjects.listUsersForProject", [
     { _id: "a", userId: "u1", projectId: "t1", role: "coach" },
@@ -89,5 +95,30 @@ describe("team People page", () => {
 
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("uses the program's words for the roles", () => {
+    queries.set("programs.settingsForTeam", {
+      coachLabel: "Trainer",
+      memberLabel: "Trainee",
+      mentorPortalEnabled: true,
+    });
+    const { container } = render(<UsersPageContent />);
+
+    // Text is split across elements, so look at the page's text as a whole.
+    expect(container.textContent).toContain("Role: Trainer");
+    expect(container.textContent).toContain("Role: Trainee");
+    expect(container.textContent).toContain("Your role: Trainer");
+    expect(screen.getAllByRole("option", { name: "Trainer" })).toHaveLength(2);
+    expect(screen.getAllByRole("option", { name: "Trainee" })).toHaveLength(2);
+    expect(screen.queryByText("Coach")).toBeNull();
+  });
+
+  it("says Coach and Member until the program has its own words", () => {
+    queries.delete("programs.settingsForTeam");
+    render(<UsersPageContent />);
+
+    expect(screen.getAllByRole("option", { name: "Coach" })).toHaveLength(2);
+    expect(screen.getAllByRole("option", { name: "Member" })).toHaveLength(2);
   });
 });

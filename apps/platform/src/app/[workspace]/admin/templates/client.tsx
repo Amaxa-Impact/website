@@ -66,7 +66,7 @@ export function WorkspaceTemplatesClient({
     >
       <Card>
         <CardHeader>
-          <CardTitle>Workspace Templates</CardTitle>
+          <CardTitle>Organization templates</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <Table>

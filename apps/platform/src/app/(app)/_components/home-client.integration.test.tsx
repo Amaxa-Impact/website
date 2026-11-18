@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
 
+import { HomeClient } from "./home-client";
+
 const { useQueryMock } = vi.hoisted(() => ({
   useQueryMock: vi.fn(),
 }));
@@ -22,27 +24,27 @@ vi.mock("@amaxa/backend/_generated/api", () => ({
   },
 }));
 
-vi.mock("./workspace-card", () => ({
-  WorkspaceCard: ({
+vi.mock("./organization-card", () => ({
+  OrganizationCard: ({
     role,
     workspace,
   }: {
     role: string;
     workspace: { name: string };
   }) => (
-    <div data-testid="workspace-card">
+    <div data-testid="organization-card">
       {workspace.name}:{role}
     </div>
   ),
 }));
 
 vi.mock("./invitation-card", () => ({
-  InvitationCard: ({ invitation }: { invitation: { workspaceName: string } }) => (
-    <div data-testid="invitation-card">{invitation.workspaceName}</div>
-  ),
+  InvitationCard: ({
+    invitation,
+  }: {
+    invitation: { workspaceName: string };
+  }) => <div data-testid="invitation-card">{invitation.workspaceName}</div>,
 }));
-
-import { HomeClient } from "./home-client";
 
 const workspaceRows = [
   {
@@ -86,10 +88,12 @@ describe("HomeClient integration", () => {
     render(<HomeClient />);
 
     expect(document.querySelector(".animate-pulse")).not.toBeNull();
-    expect(screen.queryByRole("heading", { name: "Your Workspaces" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Your organizations" }),
+    ).toBeNull();
   });
 
-  it("renders workspace cards and pending invitations", () => {
+  it("renders organization cards and pending invitations", () => {
     useQueryMock.mockImplementation((query: string) => {
       if (query === "workspaces.listForUser") {
         return workspaceRows;
@@ -100,15 +104,17 @@ describe("HomeClient integration", () => {
 
     render(<HomeClient />);
 
-    expect(screen.getByRole("heading", { name: "Your Workspaces" })).toBeTruthy();
-    expect(screen.getAllByTestId("workspace-card")).toHaveLength(2);
+    expect(
+      screen.getByRole("heading", { name: "Your organizations" }),
+    ).toBeTruthy();
+    expect(screen.getAllByTestId("organization-card")).toHaveLength(2);
     expect(
       screen.getByRole("heading", { name: "Pending Invitations" }),
     ).toBeTruthy();
     expect(screen.getAllByTestId("invitation-card")).toHaveLength(1);
   });
 
-  it("shows empty state guidance when no workspace exists", () => {
+  it("shows empty state guidance when no organization exists", () => {
     useQueryMock.mockImplementation((query: string) => {
       if (query === "workspaces.listForUser") {
         return [];
@@ -119,9 +125,11 @@ describe("HomeClient integration", () => {
 
     render(<HomeClient />);
 
-    expect(screen.getByText("No workspaces yet")).toBeTruthy();
+    expect(screen.getByText("No organizations yet")).toBeTruthy();
     expect(
-      screen.getByText("You'll see your workspaces here once you're added to one"),
+      screen.getByText(
+        "You'll see your organizations here once you're added to one",
+      ),
     ).toBeTruthy();
   });
 
@@ -136,7 +144,7 @@ describe("HomeClient integration", () => {
 
     render(<HomeClient />);
 
-    expect(screen.getByText("No workspaces yet")).toBeTruthy();
+    expect(screen.getByText("No organizations yet")).toBeTruthy();
     expect(
       screen.getByText("Accept an invitation below to get started"),
     ).toBeTruthy();

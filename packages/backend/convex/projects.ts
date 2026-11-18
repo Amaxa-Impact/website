@@ -22,6 +22,7 @@ import {
 import {
   assertProgramInWorkspace,
   getOrCreateDefaultProgram,
+  programCcpmDefaults,
 } from "./programFields";
 import { assertIsoDate, bufferMethodValidator } from "./taskFields";
 import { resolveInitialCoaches } from "./teamRules";
@@ -115,6 +116,7 @@ export const create = workspaceMutation({
       description: args.description,
       workspaceId: workspace._id,
       programId,
+      ...(await programCcpmDefaults(ctx, programId)),
     });
 
     await addInitialCoaches(ctx, projectId, workspace._id, coaches);
@@ -172,6 +174,7 @@ export const createFromTemplate = workspaceMutation({
       description: args.description,
       workspaceId: workspace._id,
       programId,
+      ...(await programCcpmDefaults(ctx, programId)),
     });
 
     await addInitialCoaches(ctx, projectId, workspace._id, coaches);

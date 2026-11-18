@@ -72,7 +72,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   }>();
   const pathname = usePathname();
   const access = useQuery(api.mentorPortal.mentors.access, { projectId });
-  const base = `/${workspace}/project/${projectId}/mentor-portal`;
+  const base = `/${workspace}/team/${projectId}/mentor-portal`;
 
   const value = useMemo(
     () =>

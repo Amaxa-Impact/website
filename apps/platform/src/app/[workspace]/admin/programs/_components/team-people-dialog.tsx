@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@amaxa/ui/dialog";
 
-import { describeStaffing } from "~/lib/programs";
+import { describeStaffing, roleLabel } from "~/lib/programs";
 
 interface Staffing {
   coachesNeeded: number;
@@ -31,6 +31,8 @@ interface TeamPeopleDialogProps {
   team: { projectId: Id<"projects">; name: string } | null;
   /** What the team still needs, as the program page last heard. */
   staffing?: Staffing;
+  /** The program's words for Coach and Member. */
+  labels?: { coachLabel: string; memberLabel: string };
   onClose: () => void;
 }
 
@@ -39,6 +41,7 @@ export function TeamPeopleDialog({
   workspaceSlug,
   team,
   staffing,
+  labels,
   onClose,
 }: TeamPeopleDialogProps) {
   return (
@@ -49,6 +52,7 @@ export function TeamPeopleDialog({
             workspaceSlug={workspaceSlug}
             team={team}
             staffing={staffing}
+            labels={labels}
           />
         )}
       </DialogContent>
@@ -60,10 +64,12 @@ function TeamPeople({
   workspaceSlug,
   team,
   staffing,
+  labels,
 }: {
   workspaceSlug: string;
   team: { projectId: Id<"projects">; name: string };
   staffing?: Staffing;
+  labels?: { coachLabel: string; memberLabel: string };
 }) {
   const { projectId } = team;
   const people = useQuery(api.userToProjects.listUsersForProject, {
@@ -159,8 +165,8 @@ function TeamPeople({
                     }).catch(fail("Could not change the role"))
                   }
                 >
-                  <option value="member">Member</option>
-                  <option value="coach">Coach</option>
+                  <option value="member">{roleLabel("member", labels)}</option>
+                  <option value="coach">{roleLabel("coach", labels)}</option>
                 </select>
                 <Button
                   size="sm"
@@ -190,6 +196,7 @@ function TeamPeople({
         open={adding}
         onOpenChange={setAdding}
         existingUserIds={people?.map((person) => person.userId) ?? []}
+        labels={labels}
       />
     </>
   );

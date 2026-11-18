@@ -59,7 +59,7 @@ export default function SettingsPageClient() {
       });
       alertDialog({
         title: "Success",
-        description: "Project settings saved successfully!",
+        description: "Team settings saved successfully!",
         variant: "default",
       });
     } catch (error) {
@@ -97,7 +97,7 @@ export default function SettingsPageClient() {
     <div className="container mx-auto p-6">
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>
-          <h1 className="mb-2 text-3xl font-bold">Project Settings</h1>
+          <h1 className="mb-2 text-3xl font-bold">Team settings</h1>
           <p className="text-muted-foreground">
             Manage project name and description. Only coaches can edit these
             settings.
@@ -110,7 +110,7 @@ export default function SettingsPageClient() {
       {isCoach && (
         <Card>
           <CardHeader>
-            <CardTitle>Project Information</CardTitle>
+            <CardTitle>Team information</CardTitle>
             <CardDescription>
               Update the project name and description
             </CardDescription>

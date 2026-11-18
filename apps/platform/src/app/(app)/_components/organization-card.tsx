@@ -7,7 +7,7 @@ import { cn } from "@amaxa/ui";
 
 type WorkspaceRole = "owner" | "admin" | "member";
 
-interface WorkspaceCardProps {
+interface OrganizationCardProps {
   workspace: Doc<"workspaces">;
   role: WorkspaceRole;
 }
@@ -18,7 +18,7 @@ const roleBadgeStyles: Record<WorkspaceRole, string> = {
   member: "bg-neutral-soft text-neutral",
 };
 
-export function WorkspaceCard({ workspace, role }: WorkspaceCardProps) {
+export function OrganizationCard({ workspace, role }: OrganizationCardProps) {
   const workspaceUrl = `/${workspace.slug}`;
 
   return (

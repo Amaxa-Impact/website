@@ -90,7 +90,7 @@ export function InviteAcceptClient({
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <h1 className="text-2xl font-bold">Workspace Invitation</h1>
+          <h1 className="text-2xl font-bold">Organization invitation</h1>
           <p className="text-muted-foreground">
             You've been invited to join a workspace
           </p>

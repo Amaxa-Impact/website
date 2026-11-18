@@ -31,7 +31,7 @@ import {
 
 import { useAuthContext } from "~/lib/auth/auth-context";
 
-export function WorkspaceSidebar() {
+export function OrganizationSidebar() {
   const { workspace, userRole } = useWorkspace();
   const { isAdmin: isSiteAdmin } = useAuthContext();
   const pathname = usePathname();
@@ -71,7 +71,7 @@ export function WorkspaceSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupLabel>Organization</SidebarGroupLabel>
           <SidebarMenu>
             <SidebarMenuItem>
               <Link className="flex items-center gap-2" href={baseUrl}>
@@ -88,7 +88,7 @@ export function WorkspaceSidebar() {
         </SidebarGroup>
 
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel>Projects</SidebarGroupLabel>
+          <SidebarGroupLabel>Teams</SidebarGroupLabel>
           <SidebarMenu>
             {projects === undefined ? (
               <SidebarMenuItem>
@@ -106,7 +106,7 @@ export function WorkspaceSidebar() {
               </SidebarMenuItem>
             ) : (
               projects.map((project) => {
-                const url = `${baseUrl}/project/${project._id}`;
+                const url = `${baseUrl}/team/${project._id}`;
                 return (
                   <SidebarMenuItem key={project._id}>
                     <Link className="flex items-center gap-2" href={url}>
@@ -138,10 +138,10 @@ export function WorkspaceSidebar() {
                   >
                     <SidebarMenuButton
                       isActive={pathname.startsWith(`${adminUrl}/projects`)}
-                      tooltip="Projects"
+                      tooltip="Teams"
                     >
                       <FolderKanban />
-                      <span>Projects</span>
+                      <span>Teams</span>
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
@@ -205,7 +205,7 @@ export function WorkspaceSidebar() {
                       tooltip="All workspaces"
                     >
                       <ShieldCheck />
-                      <span>All Workspaces</span>
+                      <span>All organizations</span>
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Doc } from "@amaxa/backend/_generated/dataModel";
 
-import { WorkspaceCard } from "./workspace-card";
+import { OrganizationCard } from "./organization-card";
 
 const workspace = {
   _id: "ws_1",
@@ -13,9 +13,9 @@ const workspace = {
   createdBy: "user_1",
 } as unknown as Doc<"workspaces">;
 
-describe("WorkspaceCard integration", () => {
+describe("OrganizationCard integration", () => {
   it("renders workspace details and role badge", () => {
-    render(<WorkspaceCard workspace={workspace} role="admin" />);
+    render(<OrganizationCard workspace={workspace} role="admin" />);
 
     expect(screen.getByText("Acme Workspace")).toBeTruthy();
     expect(screen.getByText("acme-workspace")).toBeTruthy();
@@ -23,7 +23,7 @@ describe("WorkspaceCard integration", () => {
   });
 
   it("links to the workspace home route", () => {
-    render(<WorkspaceCard workspace={workspace} role="owner" />);
+    render(<OrganizationCard workspace={workspace} role="owner" />);
 
     const link = screen.getByRole("link", { name: /Acme Workspace/i });
     expect(link.getAttribute("href")).toBe("/acme-workspace");

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDashboardContext } from "@/components/dashboard/context";
 import { AddUserForm } from "@/components/teams/add-user-form";
+import { useTeamSettings } from "@/components/teams/use-team-settings";
 import { getUserDisplayName } from "@/components/user-dropdown";
 import { useWorkspace } from "@/components/workspace/context";
 import { useMutation, useQuery } from "convex/react";
@@ -24,6 +25,7 @@ import { confirmDialog } from "@amaxa/ui/confirm-dialog";
 
 import { useAuthContext } from "~/lib/auth/auth-context";
 import { isOrganizationAdmin } from "~/lib/landing";
+import { roleLabel } from "~/lib/programs";
 
 export function UsersPageContent() {
   const { projectId, workspace } = useParams<{
@@ -39,6 +41,7 @@ export function UsersPageContent() {
   const { isAdmin: isSiteAdmin } = useAuthContext();
   const { userRole: organizationRole } = useWorkspace();
   const canAddPeople = isSiteAdmin || isOrganizationAdmin(organizationRole);
+  const labels = useTeamSettings(projectId);
   const allUsers = useQuery(api.users.listAll, {}) as UserOption[] | undefined;
 
   const existingUsers = useQuery(api.userToProjects.listUsersForProject, {
@@ -98,7 +101,7 @@ export function UsersPageContent() {
             {userRole ? (
               <>
                 {" "}
-                Your role: <strong className="capitalize">{userRole}</strong>
+                Your role: <strong>{roleLabel(userRole, labels)}</strong>
               </>
             ) : null}
           </p>
@@ -117,6 +120,7 @@ export function UsersPageContent() {
               open={isAddUserDialogOpen}
               projectId={projectId}
               workspaceSlug={workspace}
+              labels={labels}
             />
           </>
         )}
@@ -144,7 +148,7 @@ export function UsersPageContent() {
                       {user.userId}
                     </p>
                     <p className="text-muted-foreground text-sm">
-                      Role: <span className="capitalize">{user.role}</span>
+                      Role: <span>{roleLabel(user.role, labels)}</span>
                     </p>
                   </div>
                   {canManage && (
@@ -159,8 +163,12 @@ export function UsersPageContent() {
                         }
                         value={user.role}
                       >
-                        <option value="member">Member</option>
-                        <option value="coach">Coach</option>
+                        <option value="member">
+                          {roleLabel("member", labels)}
+                        </option>
+                        <option value="coach">
+                          {roleLabel("coach", labels)}
+                        </option>
                       </select>
                       <Button
                         onClick={() => handleRemoveUser(user.userId)}

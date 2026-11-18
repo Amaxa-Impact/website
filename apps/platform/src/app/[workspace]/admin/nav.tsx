@@ -42,7 +42,7 @@ function NavTab({ href, isActive, icon, children }: NavTabProps) {
   );
 }
 
-export function WorkspaceNav() {
+export function OrganizationNav() {
   const { workspace } = useWorkspace();
   const { isAdmin: isSiteAdmin } = useAuthContext();
   const pathname = usePathname();

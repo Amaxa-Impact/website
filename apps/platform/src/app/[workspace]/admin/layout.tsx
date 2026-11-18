@@ -1,6 +1,6 @@
 import { assertWorkspaceAdminAccess } from "@/lib/permissions/workspaces";
 
-import { WorkspaceNav } from "./nav";
+import { OrganizationNav } from "./nav";
 
 export default async function AdminLayout({
   children,
@@ -14,7 +14,7 @@ export default async function AdminLayout({
 
   return (
     <div className="bg-background min-h-screen">
-      <WorkspaceNav />
+      <OrganizationNav />
       <main>{children}</main>
     </div>
   );

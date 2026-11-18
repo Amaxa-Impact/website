@@ -65,7 +65,7 @@ export function SaveAsTemplateDialog({
       }
 
       await createFromProject(payload);
-      toast.success("Project saved as template");
+      toast.success("Team saved as template");
       setState({
         open: false,
         name: "",
@@ -104,7 +104,7 @@ export function SaveAsTemplateDialog({
 
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Save Project as Template</DialogTitle>
+          <DialogTitle>Save team as template</DialogTitle>
           <DialogDescription>
             Capture this project structure so it can be reused later.
           </DialogDescription>
@@ -118,7 +118,10 @@ export function SaveAsTemplateDialog({
             <Input
               id="save-template-name"
               onChange={(event) =>
-                setState((current) => ({ ...current, name: event.target.value }))
+                setState((current) => ({
+                  ...current,
+                  name: event.target.value,
+                }))
               }
               placeholder="Program kickoff template"
               value={name}
@@ -164,9 +167,7 @@ export function SaveAsTemplateDialog({
 
         <DialogFooter>
           <Button
-            onClick={() =>
-              setState((current) => ({ ...current, open: false }))
-            }
+            onClick={() => setState((current) => ({ ...current, open: false }))}
             type="button"
             variant="outline"
           >

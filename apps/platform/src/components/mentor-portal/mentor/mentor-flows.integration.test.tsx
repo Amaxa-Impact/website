@@ -40,7 +40,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const portal: PortalValue = {
   projectId: "p1" as Id<"projects">,
-  base: "/org/project/p1/mentor-portal",
+  base: "/org/team/p1/mentor-portal",
   isAdmin: false,
   mentor: {
     id: "m1" as Id<"mentors">,
@@ -140,7 +140,7 @@ describe("mentor home", () => {
   it("sends staff who aren't mentors to the sessions view", () => {
     renderIn(<PortalHome />, { ...portal, mentor: null, isAdmin: true });
     expect(pushMock).toHaveBeenCalledWith(
-      "/org/project/p1/mentor-portal/admin/logs",
+      "/org/team/p1/mentor-portal/admin/logs",
     );
   });
 });

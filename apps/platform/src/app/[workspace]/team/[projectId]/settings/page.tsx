@@ -21,7 +21,7 @@ export async function generateMetadata({
 
   if (!accessToken) {
     return {
-      title: "Project Settings",
+      title: "Team Settings",
       description: "Manage project settings and configuration",
     };
   }
@@ -39,7 +39,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "Project Settings",
+      title: "Team Settings",
       description: "Manage project settings and configuration",
     };
   }

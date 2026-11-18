@@ -22,7 +22,7 @@ export async function generateMetadata({
   ]);
   if (!accessToken) {
     return {
-      title: "Project",
+      title: "Team",
       description: "View and manage project details",
     };
   }
@@ -40,7 +40,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "Project",
+      title: "Team",
       description: "View and manage project details",
     };
   }

@@ -47,7 +47,7 @@ export function AppSidebar() {
               <Link className="flex items-center gap-2" href="/">
                 <SidebarMenuButton isActive={pathname === "/"} tooltip="Home">
                   <ShieldCheck />
-                  <span>Your Workspaces</span>
+                  <span>Your organizations</span>
                 </SidebarMenuButton>
               </Link>
             </SidebarMenuItem>
@@ -62,10 +62,10 @@ export function AppSidebar() {
                 <Link className="flex items-center gap-2" href="/workspaces">
                   <SidebarMenuButton
                     isActive={pathname.startsWith("/workspaces")}
-                    tooltip="All workspaces"
+                    tooltip="All organizations"
                   >
                     <ShieldCheck />
-                    <span>All Workspaces</span>
+                    <span>All organizations</span>
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>
