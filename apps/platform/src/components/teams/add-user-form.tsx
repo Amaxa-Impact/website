@@ -1,5 +1,6 @@
 "use client";
 
+import type { UserOption } from "@/components/user-dropdown";
 import { useEffect } from "react";
 import {
   Combobox,
@@ -18,7 +19,6 @@ import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
-import type { UserOption } from "@/components/user-dropdown";
 import { api } from "@amaxa/backend/_generated/api";
 import { Button } from "@amaxa/ui/button";
 import {
@@ -79,13 +79,13 @@ export function AddUserForm({
           workspaceSlug,
           role: value.role,
         });
-        toast.success("User added successfully", {
-          description: `User has been added to the project as ${value.role}.`,
+        toast.success("Person added", {
+          description: `They have been added to the team as ${value.role}.`,
         });
         form.reset();
         onOpenChange(false);
       } catch (error) {
-        toast.error("Failed to add user", {
+        toast.error("Failed to add person", {
           description:
             error instanceof Error
               ? error.message
@@ -105,9 +105,9 @@ export function AddUserForm({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add User to Project</DialogTitle>
+          <DialogTitle>Add person to team</DialogTitle>
           <DialogDescription>
-            Select a user and assign them a role in this project.
+            Choose a person and their role on this team.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,21 +120,23 @@ export function AddUserForm({
 
                 return (
                   <Field data-invalid={isInvalid}>
-                    <FieldLabel htmlFor="add-user-form-userId">User</FieldLabel>
+                    <FieldLabel htmlFor="add-user-form-userId">
+                      Person
+                    </FieldLabel>
                     <UserDropdown
                       aria-invalid={isInvalid}
                       className="w-full"
-                      emptyMessage="No users found."
+                      emptyMessage="No people found."
                       excludeUserIds={existingUserIds ?? []}
                       id="add-user-form-userId"
                       isLoading={!allUsers}
                       onValueChange={field.handleChange}
-                      placeholder="Search users..."
+                      placeholder="Search people..."
                       users={allUsers ?? []}
                       value={field.state.value}
                     />
                     <FieldDescription>
-                      Search and select a user to add to this project.
+                      Search and select a person to add to this team.
                     </FieldDescription>
                     {isInvalid && (
                       <FieldError errors={field.state.meta.errors} />
@@ -182,7 +184,7 @@ export function AddUserForm({
                       </ComboboxContent>
                     </Combobox>
                     <FieldDescription>
-                      Choose the role for this user in the project.
+                      Coaches can manage the team; members take part in it.
                     </FieldDescription>
                     {isInvalid && (
                       <FieldError errors={field.state.meta.errors} />
@@ -206,7 +208,7 @@ export function AddUserForm({
             Cancel
           </Button>
           <Button onClick={() => void form.handleSubmit()} type="button">
-            Add User
+            Add person
           </Button>
         </DialogFooter>
       </DialogContent>

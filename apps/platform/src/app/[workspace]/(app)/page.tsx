@@ -88,7 +88,7 @@ function AdminView({
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-xl font-medium">All Projects</h2>
+            <h2 className="text-xl font-medium">All teams</h2>
             {!projects ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 <Skeleton className="h-48" />
@@ -119,9 +119,9 @@ function AdminView({
 
           <div className="border-border bg-muted/30 rounded-lg border p-8 text-center">
             <p className="text-muted-foreground">
-              Manage projects in the{" "}
+              Manage programs and teams in the{" "}
               <Link
-                href={`/${workspaceSlug}/admin/projects`}
+                href={`/${workspaceSlug}/admin/programs`}
                 className="text-primary hover:underline"
               >
                 Admin Dashboard
@@ -156,7 +156,9 @@ function MemberView({
     chooseTeamLanding({
       seesAboveTeam: false,
       workspaceSlug,
-      teamIds: projects ? userProjects.map((project) => project._id) : undefined,
+      teamIds: projects
+        ? userProjects.map((project) => project._id)
+        : undefined,
     }),
   );
   if (redirecting) {

@@ -94,6 +94,58 @@ export const listByWorkspace = workspaceQuery({
   },
 });
 
+const teamSummaryValidator = v.object({
+  projectId: v.id("projects"),
+  name: v.string(),
+  description: v.string(),
+  coachCount: v.number(),
+  memberCount: v.number(),
+  people: v.array(
+    v.object({
+      userId: v.string(),
+      role: v.union(v.literal("coach"), v.literal("member")),
+    }),
+  ),
+});
+
+/**
+ * The teams in a program, each with the people on it, in the order they were
+ * created. One query so the program page does not ask once per team.
+ */
+export const listTeams = query({
+  args: { programId: v.id("programs") },
+  returns: v.array(teamSummaryValidator),
+  handler: async (ctx, args) => {
+    await requireProgramAdmin(ctx, args.programId);
+
+    const projects = await ctx.db
+      .query("projects")
+      .withIndex("by_programId", (q) => q.eq("programId", args.programId))
+      .collect();
+
+    return await Promise.all(
+      projects.map(async (project) => {
+        const assignments = await ctx.db
+          .query("userToProject")
+          .withIndex("by_projectId", (q) => q.eq("projectId", project._id))
+          .collect();
+        const people = assignments.map(({ userId, role }) => ({
+          userId,
+          role,
+        }));
+        return {
+          projectId: project._id,
+          name: project.name,
+          description: project.description,
+          coachCount: people.filter((p) => p.role === "coach").length,
+          memberCount: people.filter((p) => p.role === "member").length,
+          people,
+        };
+      }),
+    );
+  },
+});
+
 export const get = query({
   args: { programId: v.id("programs") },
   returns: programSummaryValidator,

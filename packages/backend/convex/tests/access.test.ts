@@ -115,6 +115,8 @@ async function setup() {
       createdAt: Date.now(),
     });
 
+    await ctx.db.patch(teamA, { programId });
+
     return {
       workspaceId,
       otherWorkspaceId,
@@ -553,5 +555,136 @@ describe("assigning people to a team", () => {
         .unique(),
     );
     expect(row?.workspaceId).toBe(env.workspaceId);
+  });
+});
+
+describe("managing a team's people", () => {
+  const people = async (env: Env) =>
+    (
+      await env.as("ws_admin").query(api.userToProjects.listUsersForProject, {
+        projectId: env.teamA,
+      })
+    )
+      .map((p) => `${p.userId}:${p.role}`)
+      .sort();
+
+  const managers = ["coach_a", "ws_admin", "site_admin"];
+  const others = [
+    "member_a",
+    "org_member",
+    "outsider",
+    "other_admin",
+    "coach_b",
+  ];
+
+  it.each(managers)(
+    "%s can add, re-role and remove people",
+    async (subject) => {
+      const env = await setup();
+      const as = env.as(subject);
+
+      await as.mutation(api.userToProjects.assign, {
+        userId: "outsider",
+        projectId: env.teamA,
+        workspaceSlug: "naamal",
+        role: "member",
+      });
+      expect(await people(env)).toContain("outsider:member");
+
+      await as.mutation(api.userToProjects.updateRole, {
+        userId: "outsider",
+        projectId: env.teamA,
+        role: "coach",
+      });
+      expect(await people(env)).toContain("outsider:coach");
+
+      await as.mutation(api.userToProjects.remove, {
+        userId: "outsider",
+        projectId: env.teamA,
+      });
+      expect(await people(env)).not.toContain("outsider:coach");
+    },
+  );
+
+  it.each(others)("%s cannot manage the team's people", async (subject) => {
+    const env = await setup();
+    const as = env.as(subject);
+    await expect(
+      as.mutation(api.userToProjects.assign, {
+        userId: "outsider",
+        projectId: env.teamA,
+        workspaceSlug: "naamal",
+        role: "member",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      as.mutation(api.userToProjects.updateRole, {
+        userId: "member_a",
+        projectId: env.teamA,
+        role: "coach",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      as.mutation(api.userToProjects.remove, {
+        userId: "member_a",
+        projectId: env.teamA,
+      }),
+    ).rejects.toThrow();
+    expect(await people(env)).toContain("member_a:member");
+  });
+});
+
+describe("programs.listTeams", () => {
+  it("lists a program's teams with their people", async () => {
+    const env = await setup();
+    const teams = await env
+      .as("ws_admin")
+      .query(api.programs.listTeams, { programId: env.programId });
+
+    expect(teams).toHaveLength(1);
+    const [team] = teams;
+    expect(team).toMatchObject({
+      projectId: env.teamA,
+      name: "Team A",
+      coachCount: 1,
+      memberCount: 2,
+    });
+    expect(team?.people.map((p) => `${p.userId}:${p.role}`).sort()).toEqual([
+      "coach_a:coach",
+      "member_a:member",
+      "org_member:member",
+    ]);
+  });
+
+  it("leaves out teams in other programs", async () => {
+    const env = await setup();
+    // Team B has no program, so it is not in this one.
+    const names = (
+      await env
+        .as("ws_admin")
+        .query(api.programs.listTeams, { programId: env.programId })
+    ).map((t) => t.name);
+    expect(names).not.toContain("Team B");
+  });
+
+  it("is an organization-admin view", async () => {
+    const env = await setup();
+    await expect(
+      env
+        .as("site_admin")
+        .query(api.programs.listTeams, { programId: env.programId }),
+    ).resolves.toHaveLength(1);
+    for (const subject of [
+      "coach_a",
+      "member_a",
+      "org_member",
+      "other_admin",
+    ]) {
+      await expect(
+        env
+          .as(subject)
+          .query(api.programs.listTeams, { programId: env.programId }),
+      ).rejects.toThrow(/organization admins/);
+    }
   });
 });

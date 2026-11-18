@@ -1,14 +1,15 @@
 "use client";
 
+import type { UserOption } from "@/components/user-dropdown";
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDashboardContext } from "@/components/dashboard/context";
+import { AddUserForm } from "@/components/teams/add-user-form";
 import { getUserDisplayName } from "@/components/user-dropdown";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
-import type { UserOption } from "@/components/user-dropdown";
 import { api } from "@amaxa/backend/_generated/api";
 import { Button } from "@amaxa/ui/button";
 import {
@@ -20,15 +21,14 @@ import {
 } from "@amaxa/ui/card";
 import { confirmDialog } from "@amaxa/ui/confirm-dialog";
 
-import { AddUserForm } from "../_components/add-user-form";
-
 export function UsersPageContent() {
   const { projectId, workspace } = useParams<{
     projectId: Id<"projects">;
     workspace: string;
   }>();
   const { userRole } = useDashboardContext();
-  const isCoach = userRole === "coach";
+  // Team coaches, organization admins and site admins manage a team's people.
+  const canManage = useQuery(api.projects.canManage, { projectId }) === true;
   const allUsers = useQuery(api.users.listAll, {}) as UserOption[] | undefined;
 
   const existingUsers = useQuery(api.userToProjects.listUsersForProject, {
@@ -51,9 +51,9 @@ export function UsersPageContent() {
 
   const handleRemoveUser = (userId: string) => {
     confirmDialog({
-      title: "Remove User",
+      title: "Remove person",
       description:
-        "Are you sure you want to remove this user from the project?",
+        "Remove this person from the team? They will lose access to it.",
       confirmText: "Remove",
       cancelText: "Cancel",
       variant: "destructive",
@@ -82,18 +82,23 @@ export function UsersPageContent() {
     <div className="container mx-auto p-6">
       <div className="flex items-center justify-between">
         <div className="mb-6">
-          <h1 className="mb-2 text-3xl font-bold">Project Users</h1>
+          <h1 className="mb-2 text-3xl font-bold">Team people</h1>
           <p className="text-muted-foreground">
-            Manage users and their roles in this project. Your role:{" "}
-            <strong>{userRole ?? "None"}</strong>
+            The coaches and members of this team.
+            {userRole ? (
+              <>
+                {" "}
+                Your role: <strong className="capitalize">{userRole}</strong>
+              </>
+            ) : null}
           </p>
         </div>
 
-        {isCoach && (
+        {canManage && (
           <>
             <div className="mb-6">
               <Button onClick={() => setIsAddUserDialogOpen(true)}>
-                Add User
+                Add person
               </Button>
             </div>
             <AddUserForm
@@ -108,16 +113,12 @@ export function UsersPageContent() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Users ({existingUsers?.length ?? 0})</CardTitle>
-          <CardDescription>
-            All users with access to this project
-          </CardDescription>
+          <CardTitle>People ({existingUsers?.length ?? 0})</CardTitle>
+          <CardDescription>Everyone with access to this team</CardDescription>
         </CardHeader>
         <CardContent>
           {existingUsers?.length === 0 ? (
-            <p className="text-muted-foreground">
-              No users found in this project.
-            </p>
+            <p className="text-muted-foreground">No one is on this team yet.</p>
           ) : (
             <div className="space-y-2">
               {existingUsers?.map((user) => (
@@ -136,7 +137,7 @@ export function UsersPageContent() {
                       Role: <span className="capitalize">{user.role}</span>
                     </p>
                   </div>
-                  {isCoach && (
+                  {canManage && (
                     <div className="flex gap-2">
                       <select
                         className="rounded-md border px-3 py-2"

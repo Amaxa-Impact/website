@@ -54,8 +54,7 @@ export function WorkspaceNav() {
     if (pathname.includes("/settings")) return "settings";
     if (pathname.includes("/users")) return "users";
     if (pathname.includes("/templates")) return "templates";
-    if (pathname.includes("/projects")) return "projects";
-    return "projects";
+    return "programs";
   }, [pathname]);
 
   const baseUrl = `/${workspace.slug}/admin`;
@@ -85,11 +84,11 @@ export function WorkspaceNav() {
 
         <div className="-mb-px flex shrink-0">
           <NavTab
-            href={`${baseUrl}/projects`}
-            isActive={activeTab === "projects"}
+            href={`${baseUrl}/programs`}
+            isActive={activeTab === "programs"}
             icon={<IconFolder className="size-4" />}
           >
-            <span className="hidden sm:inline">Projects</span>
+            <span className="hidden sm:inline">Programs</span>
           </NavTab>
           <NavTab
             href={`${baseUrl}/templates`}

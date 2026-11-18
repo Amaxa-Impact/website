@@ -25,8 +25,8 @@ interface WorkspaceNavLink {
 
 const getAdminLinks = (workspaceSlug: string): WorkspaceNavLink[] => [
   {
-    href: `/${workspaceSlug}/admin/projects`,
-    label: "Admin Projects",
+    href: `/${workspaceSlug}/admin/programs`,
+    label: "Programs",
   },
   { href: `/${workspaceSlug}/admin/users`, label: "Manage Users" },
 ];

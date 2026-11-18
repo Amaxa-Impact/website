@@ -89,3 +89,25 @@ in `packages/backend/convex/permissions.ts`.
   teams sees a list of just their teams. Admins see the full organization page.
 - `/{org}/admin/*` redirects anyone who is not an organization admin or site
   admin to `/{org}`.
+
+## Admin screens (Phase 3)
+
+Organization admins manage the structure from `/{org}/admin`:
+
+- **Programs** (`/admin/programs`): every program with its team count and
+  dates. Create, edit, archive or restore a program, and delete one that has no
+  teams. The old Projects tab is gone; `/admin/projects` redirects here.
+- **Program page** (`/admin/programs/{programId}`): the program's teams with
+  coach and member counts. From here an admin can create a team (the program's
+  default template is preselected), manage a team's people, move a team to
+  another active program, or delete it. Archived programs cannot get new teams.
+- **People on a team**: add someone, change their role, remove them. Team
+  coaches, organization admins and site admins can all do this (the in-team
+  People page uses the same rule), so a team can be staffed without being on it.
+
+Backend additions: `programs.listTeams` (a program's teams with their people),
+and `userToProjects.assign`, `updateRole` and `remove` now allow coaches,
+organization admins and site admins.
+
+Not yet: the "at least 1 coach and 2 members" rule and the "incomplete" badge
+(Phase 4), and the per-program settings screen and renames (Phase 5).

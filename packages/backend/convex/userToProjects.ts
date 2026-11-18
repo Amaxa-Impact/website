@@ -1,18 +1,32 @@
 import { ConvexError, v } from "convex/values";
 
+import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import { projectMutation } from "./custom";
-import {
-  assertTeamAccess,
-  assertUserIsCoach,
-  requireAuth,
-} from "./permissions";
+import { assertTeamAccess, canManageProject, requireAuth } from "./permissions";
 
 /**
- * Assign a user to a project with a role
- * Requires coach permissions
+ * Who may change a team's people: its coaches, the organization's owners and
+ * admins, and site admins. Adding people to a team is an admin task as well as
+ * a coach one.
  */
-export const assign = projectMutation({
+async function requireTeamManager(
+  ctx: MutationCtx,
+  projectId: Id<"projects">,
+): Promise<string> {
+  const userId = await requireAuth(ctx);
+  if (!(await canManageProject(ctx, userId, projectId))) {
+    throw new Error(
+      "Only team coaches and organization admins can manage a team's people",
+    );
+  }
+  return userId;
+}
+
+/**
+ * Add a person to a team with a role. Team coaches and organization admins.
+ */
+export const assign = mutation({
   args: {
     userId: v.string(),
     projectId: v.id("projects"),
@@ -20,11 +34,9 @@ export const assign = projectMutation({
     role: v.union(v.literal("coach"), v.literal("member")),
   },
   returns: v.id("userToProject"),
-  role: "coach",
   handler: async (ctx, args) => {
-    // projectMutation takes projectId out of args and puts it on ctx.
-    const { userId, workspaceSlug, role } = args;
-    const { projectId } = ctx;
+    const { userId, projectId, workspaceSlug, role } = args;
+    await requireTeamManager(ctx, projectId);
 
     const workspace = await ctx.db
       .query("workspaces")
@@ -113,8 +125,7 @@ export const listCoachesForProject = query({
 });
 
 /**
- * Update user's role in a project
- * Requires coach permissions
+ * Change a person's role on a team. Team coaches and organization admins.
  */
 export const updateRole = mutation({
   args: {
@@ -124,8 +135,7 @@ export const updateRole = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const currentUserId = await requireAuth(ctx);
-    await assertUserIsCoach(ctx, currentUserId, args.projectId);
+    await requireTeamManager(ctx, args.projectId);
 
     const assignment = await ctx.db
       .query("userToProject")
@@ -146,8 +156,7 @@ export const updateRole = mutation({
 });
 
 /**
- * Remove a user from a project
- * Requires coach permissions
+ * Remove a person from a team. Team coaches and organization admins.
  */
 export const remove = mutation({
   args: {
@@ -156,8 +165,7 @@ export const remove = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const currentUserId = await requireAuth(ctx);
-    await assertUserIsCoach(ctx, currentUserId, args.projectId);
+    await requireTeamManager(ctx, args.projectId);
 
     const assignment = await ctx.db
       .query("userToProject")
