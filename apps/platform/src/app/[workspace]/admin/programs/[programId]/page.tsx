@@ -1,18 +1,11 @@
-import type { Id } from "@amaxa/backend/_generated/dataModel";
-
-import { ProgramDetailClient } from "./client";
+import { redirect } from "next/navigation";
 
 interface ProgramPageProps {
   params: Promise<{ workspace: string; programId: string }>;
 }
 
-export default async function ProgramPage({ params }: ProgramPageProps) {
-  const { workspace: workspaceSlug, programId } = await params;
-
-  return (
-    <ProgramDetailClient
-      workspaceSlug={workspaceSlug}
-      programId={programId as Id<"programs">}
-    />
-  );
+/** A program's page now lives at /{organization}/program/{id}. */
+export default async function OldProgramPage({ params }: ProgramPageProps) {
+  const { workspace, programId } = await params;
+  redirect(`/${workspace}/program/${programId}`);
 }

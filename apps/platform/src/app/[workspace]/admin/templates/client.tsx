@@ -46,7 +46,7 @@ export function WorkspaceTemplatesClient({
         templateId,
         workspaceSlug,
       });
-      toast.success("Template copied to program");
+      toast.success("Template copied to organization");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to copy template",
@@ -66,7 +66,7 @@ export function WorkspaceTemplatesClient({
     >
       <Card>
         <CardHeader>
-          <CardTitle>Program templates</CardTitle>
+          <CardTitle>Organization templates</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -84,7 +84,7 @@ export function WorkspaceTemplatesClient({
                     className="text-muted-foreground py-8 text-center"
                     colSpan={3}
                   >
-                    No program templates yet.
+                    No organization templates yet.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -154,7 +154,7 @@ export function WorkspaceTemplatesClient({
                         size="sm"
                         variant="outline"
                       >
-                        Copy to program
+                        Copy to organization
                       </Button>
                     </TableCell>
                   </TableRow>

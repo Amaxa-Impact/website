@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { NavUser } from "@/components/dashboard/sidebar/nav-user";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
@@ -9,12 +9,14 @@ import {
   ArrowLeft,
   FolderKanban,
   Home,
+  LayoutList,
   LayoutTemplate,
   Settings,
   ShieldCheck,
   Users,
 } from "lucide-react";
 
+import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
 import {
   Sidebar,
@@ -31,24 +33,62 @@ import {
 } from "@amaxa/ui/sidebar";
 
 import { useAuthContext } from "~/lib/auth/auth-context";
+import { isOrganizationAdmin } from "~/lib/landing";
 
+interface NavLinkProps {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  active: boolean;
+}
+
+function NavLink({ href, label, icon, active }: NavLinkProps) {
+  return (
+    <SidebarMenuItem>
+      <Link className="flex items-center gap-2" href={href}>
+        <SidebarMenuButton isActive={active} tooltip={label}>
+          {icon}
+          <span>{label}</span>
+        </SidebarMenuButton>
+      </Link>
+    </SidebarMenuItem>
+  );
+}
+
+/**
+ * The sidebar for pages that sit under an organization but above a team:
+ * a program's page, and the organization's page for people who are only on
+ * teams. On a program's page it lists that program's teams and, for admins,
+ * links to the organization's own admin pages.
+ */
 export function OrganizationSidebar() {
   const { workspace, userRole } = useWorkspace();
-  const { isAdmin: isSiteAdmin } = useAuthContext();
+  const { isAdmin: isSuperAdmin } = useAuthContext();
+  const { programId } = useParams<{ programId?: string }>();
   const pathname = usePathname();
 
-  const isWorkspaceAdmin =
-    userRole === "admin" || userRole === "owner" || isSiteAdmin;
-
-  // listForUser returns projects across every workspace the user belongs to;
-  // only show the ones in this workspace so links resolve under baseUrl.
-  const allProjects = useQuery(api.projects.listForUser, {});
-  const projects = allProjects?.filter(
-    (project) => project.workspaceId === workspace.id,
-  );
+  const isOrgAdmin = isSuperAdmin || isOrganizationAdmin(userRole);
+  const inProgram = programId !== undefined;
 
   const baseUrl = `/${workspace.slug}`;
   const adminUrl = `${baseUrl}/admin`;
+  const homeUrl = inProgram ? `${baseUrl}/program/${programId}` : baseUrl;
+
+  // On a program's page: that program's teams. Elsewhere: the person's own
+  // teams in this organization.
+  const programTeams = useQuery(
+    api.programs.listTeams,
+    inProgram ? { programId: programId as Id<"programs"> } : "skip",
+  );
+  const myProjects = useQuery(
+    api.projects.listForUser,
+    inProgram ? "skip" : {},
+  );
+  const teams = inProgram
+    ? programTeams?.map((team) => ({ id: team.projectId, name: team.name }))
+    : myProjects
+        ?.filter((project) => project.workspaceId === workspace.id)
+        .map((project) => ({ id: project._id, name: project.name }));
 
   return (
     <Sidebar collapsible="icon">
@@ -70,33 +110,30 @@ export function OrganizationSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Program</SidebarGroupLabel>
+          <SidebarGroupLabel>
+            {inProgram ? "Program" : "Organization"}
+          </SidebarGroupLabel>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <Link className="flex items-center gap-2" href={baseUrl}>
-                <SidebarMenuButton
-                  isActive={pathname === baseUrl}
-                  tooltip="Home"
-                >
-                  <Home />
-                  <span>Home</span>
-                </SidebarMenuButton>
-              </Link>
-            </SidebarMenuItem>
+            <NavLink
+              href={homeUrl}
+              label="Home"
+              icon={<Home />}
+              active={pathname === homeUrl}
+            />
           </SidebarMenu>
         </SidebarGroup>
 
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>Teams</SidebarGroupLabel>
           <SidebarMenu>
-            {projects === undefined ? (
+            {teams === undefined ? (
               <SidebarMenuItem>
                 <SidebarMenuButton disabled>
                   <FolderKanban />
                   <span className="text-muted-foreground">Loading…</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            ) : projects.length === 0 ? (
+            ) : teams.length === 0 ? (
               <SidebarMenuItem>
                 <SidebarMenuButton disabled>
                   <FolderKanban />
@@ -104,124 +141,75 @@ export function OrganizationSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ) : (
-              projects.map((project) => {
-                const url = `${baseUrl}/team/${project._id}`;
+              teams.map((team) => {
+                const url = `${baseUrl}/team/${team.id}`;
                 return (
-                  <SidebarMenuItem key={project._id}>
-                    <Link className="flex items-center gap-2" href={url}>
-                      <SidebarMenuButton
-                        isActive={pathname.startsWith(url)}
-                        tooltip={project.name}
-                      >
-                        <FolderKanban />
-                        <span>{project.name}</span>
-                      </SidebarMenuButton>
-                    </Link>
-                  </SidebarMenuItem>
+                  <NavLink
+                    key={team.id}
+                    href={url}
+                    label={team.name}
+                    icon={<FolderKanban />}
+                    active={pathname.startsWith(url)}
+                  />
                 );
               })
             )}
           </SidebarMenu>
         </SidebarGroup>
 
-        {isWorkspaceAdmin && (
+        {inProgram && isOrgAdmin && (
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>Program admin</SidebarGroupLabel>
+              <SidebarGroupLabel>Organization</SidebarGroupLabel>
               <SidebarMenu>
-                <SidebarMenuItem>
-                  <Link
-                    className="flex items-center gap-2"
-                    href={`${adminUrl}/teams`}
-                  >
-                    <SidebarMenuButton
-                      isActive={pathname.startsWith(`${adminUrl}/teams`)}
-                      tooltip="Teams"
-                    >
-                      <FolderKanban />
-                      <span>Teams</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <Link
-                    className="flex items-center gap-2"
-                    href={`${adminUrl}/users`}
-                  >
-                    <SidebarMenuButton
-                      isActive={pathname.startsWith(`${adminUrl}/users`)}
-                      tooltip="People"
-                    >
-                      <Users />
-                      <span>People</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <Link
-                    className="flex items-center gap-2"
-                    href={`${adminUrl}/templates`}
-                  >
-                    <SidebarMenuButton
-                      isActive={pathname.startsWith(`${adminUrl}/templates`)}
-                      tooltip="Templates"
-                    >
-                      <LayoutTemplate />
-                      <span>Templates</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <Link
-                    className="flex items-center gap-2"
-                    href={`${adminUrl}/settings`}
-                  >
-                    <SidebarMenuButton
-                      isActive={pathname.startsWith(`${adminUrl}/settings`)}
-                      tooltip="Settings"
-                    >
-                      <Settings />
-                      <span>Settings</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
+                <NavLink
+                  href={`${adminUrl}/programs`}
+                  label="All programs"
+                  icon={<LayoutList />}
+                  active={pathname.startsWith(`${adminUrl}/programs`)}
+                />
+                <NavLink
+                  href={`${adminUrl}/users`}
+                  label="People"
+                  icon={<Users />}
+                  active={pathname.startsWith(`${adminUrl}/users`)}
+                />
+                <NavLink
+                  href={`${adminUrl}/templates`}
+                  label="Templates"
+                  icon={<LayoutTemplate />}
+                  active={pathname.startsWith(`${adminUrl}/templates`)}
+                />
+                <NavLink
+                  href={`${adminUrl}/settings`}
+                  label="Settings"
+                  icon={<Settings />}
+                  active={pathname.startsWith(`${adminUrl}/settings`)}
+                />
               </SidebarMenu>
             </SidebarGroup>
           </>
         )}
 
-        {isSiteAdmin && (
+        {isSuperAdmin && (
           <>
             <SidebarSeparator />
             <SidebarGroup>
               <SidebarGroupLabel>Super admin</SidebarGroupLabel>
               <SidebarMenu>
-                <SidebarMenuItem>
-                  <Link className="flex items-center gap-2" href="/workspaces">
-                    <SidebarMenuButton
-                      isActive={pathname.startsWith("/workspaces")}
-                      tooltip="All organizations"
-                    >
-                      <ShieldCheck />
-                      <span>All organizations</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <Link
-                    className="flex items-center gap-2"
-                    href="/applications"
-                  >
-                    <SidebarMenuButton
-                      isActive={pathname.startsWith("/applications")}
-                      tooltip="Applications"
-                    >
-                      <LayoutTemplate />
-                      <span>Applications</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
+                <NavLink
+                  href="/workspaces"
+                  label="All organizations"
+                  icon={<ShieldCheck />}
+                  active={pathname.startsWith("/workspaces")}
+                />
+                <NavLink
+                  href="/applications"
+                  label="Applications"
+                  icon={<LayoutTemplate />}
+                  active={pathname.startsWith("/applications")}
+                />
               </SidebarMenu>
             </SidebarGroup>
           </>

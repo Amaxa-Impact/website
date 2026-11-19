@@ -131,7 +131,7 @@ export function ProgramsClient({ workspaceSlug }: ProgramsClientProps) {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <Link
-                          href={`/${workspaceSlug}/admin/programs/${program._id}`}
+                          href={`/${workspaceSlug}/program/${program._id}`}
                           className="hover:text-primary transition-colors"
                         >
                           {program.name}

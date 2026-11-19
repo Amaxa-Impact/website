@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganizationNav } from "./nav";
 
 const { state } = vi.hoisted(() => ({
-  state: { pathname: "/team-orca/admin/teams", isSiteAdmin: false },
+  state: { pathname: "/amaxa/admin/programs", isSiteAdmin: false },
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
 vi.mock("@/components/workspace/context", () => ({
   useWorkspace: () => ({
-    workspace: { id: "ws1", name: "Program: Fall Cohort", slug: "team-orca" },
+    workspace: { id: "ws1", name: "ámaxa", slug: "amaxa" },
   }),
 }));
 vi.mock("~/lib/auth/auth-context", () => ({
@@ -18,39 +18,39 @@ vi.mock("~/lib/auth/auth-context", () => ({
 }));
 
 beforeEach(() => {
-  state.pathname = "/team-orca/admin/teams";
+  state.pathname = "/amaxa/admin/programs";
   state.isSiteAdmin = false;
 });
 
 describe("admin tab bar", () => {
-  it("has Teams, Templates, People and Settings, in that order", () => {
+  it("has Programs, Templates, People and Settings, in that order", () => {
     render(<OrganizationNav />);
     const tabs = screen
       .getAllByRole("link")
       .map((a) => [a.textContent, a.getAttribute("href")]);
 
     expect(tabs).toEqual([
-      ["Back", "/team-orca"],
-      ["Teams", "/team-orca/admin/teams"],
-      ["Templates", "/team-orca/admin/templates"],
-      ["People", "/team-orca/admin/users"],
-      ["Settings", "/team-orca/admin/settings"],
+      ["Back", "/"],
+      ["Programs", "/amaxa/admin/programs"],
+      ["Templates", "/amaxa/admin/templates"],
+      ["People", "/amaxa/admin/users"],
+      ["Settings", "/amaxa/admin/settings"],
     ]);
   });
 
-  it("has no Programs or Users tab any more", () => {
+  it("names the organization, not a program", () => {
     const { container } = render(<OrganizationNav />);
-    expect(container.textContent).not.toContain("Programs");
+    expect(container.textContent).toContain("ámaxa");
     expect(container.textContent).not.toContain("Users");
+    expect(container.textContent).not.toContain("Teams");
   });
 
   it.each([
-    ["/team-orca/admin/teams", "Teams"],
-    ["/team-orca/admin/programs", "Teams"],
-    ["/team-orca/admin/programs/abc", "Teams"],
-    ["/team-orca/admin/templates", "Templates"],
-    ["/team-orca/admin/users", "People"],
-    ["/team-orca/admin/settings", "Settings"],
+    ["/amaxa/admin/programs", "Programs"],
+    ["/amaxa/admin/teams", "Programs"],
+    ["/amaxa/admin/templates", "Templates"],
+    ["/amaxa/admin/users", "People"],
+    ["/amaxa/admin/settings", "Settings"],
   ])("highlights the right tab on %s", (pathname, label) => {
     state.pathname = pathname;
     render(<OrganizationNav />);
@@ -58,6 +58,13 @@ describe("admin tab bar", () => {
       .getAllByRole("link")
       .filter((a) => a.className.includes("border-primary"));
     expect(active.map((a) => a.textContent)).toEqual([label]);
+  });
+
+  it("sends an organization admin back to their programs, not to a page that would send them straight back", () => {
+    render(<OrganizationNav />);
+    expect(
+      screen.getByRole("link", { name: "Back" }).getAttribute("href"),
+    ).toBe("/");
   });
 
   it("sends a super admin back to the list of organizations", () => {

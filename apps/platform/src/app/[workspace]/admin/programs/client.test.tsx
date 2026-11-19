@@ -114,7 +114,7 @@ describe("ProgramsClient", () => {
 
     expect(
       screen.getByRole("link", { name: "AWS training" }).getAttribute("href"),
-    ).toBe("/naamal/admin/programs/p1");
+    ).toBe("/naamal/program/p1");
     expect(screen.getByText("2 teams")).toBeTruthy();
     expect(screen.getByText("1 team")).toBeTruthy();
     expect(screen.getByText("5 Jan 2026 to 20 Mar 2026")).toBeTruthy();

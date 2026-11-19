@@ -4,14 +4,22 @@ import { useQuery } from "convex/react";
 
 import { api } from "@amaxa/backend/_generated/api";
 
+import { teamsForHome } from "~/lib/home";
+import { TeamCard } from "../../[workspace]/(app)/_components/team-card";
 import { InvitationCard } from "./invitation-card";
-import { OrganizationCard } from "./organization-card";
+import { ProgramCard } from "./program-card";
 
 export function HomeClient() {
-  const workspaces = useQuery(api.workspaces.listForUser, {});
+  const programs = useQuery(api.programs.listForUser, {});
+  const organizations = useQuery(api.workspaces.listForUser, {});
+  const teams = useQuery(api.projects.listForUser, {});
   const invitations = useQuery(api.workspaceInvitations.listPendingForUser, {});
 
-  const isLoading = workspaces === undefined || invitations === undefined;
+  const isLoading =
+    programs === undefined ||
+    organizations === undefined ||
+    teams === undefined ||
+    invitations === undefined;
 
   if (isLoading) {
     return (
@@ -33,25 +41,49 @@ export function HomeClient() {
     );
   }
 
-  const hasWorkspaces = workspaces.length > 0;
+  const myTeams = teamsForHome(teams, organizations);
   const hasInvitations = invitations.length > 0;
 
   return (
     <div className="container mx-auto max-w-4xl px-6 py-8">
       <h1 className="mb-8 text-2xl font-semibold">Your programs</h1>
 
-      {hasWorkspaces ? (
+      {programs.length > 0 ? (
         <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {workspaces.map(({ workspace, role }) => (
-            <OrganizationCard
-              key={workspace._id}
-              workspace={workspace}
-              role={role}
+          {programs.map((program) => (
+            <ProgramCard
+              key={program.programId}
+              programId={program.programId}
+              name={program.name}
+              organization={program.organization}
+              teamCount={program.teamCount}
+              startDate={program.startDate}
+              endDate={program.endDate}
             />
           ))}
         </div>
       ) : (
-        <EmptyProgramsState hasInvitations={hasInvitations} />
+        myTeams.length === 0 && (
+          <EmptyProgramsState hasInvitations={hasInvitations} />
+        )
+      )}
+
+      {myTeams.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-4 text-lg font-medium">Your teams</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {myTeams.map((team) => (
+              <TeamCard
+                key={team.id}
+                projectId={team.id}
+                name={team.name}
+                description={team.description}
+                role={team.role}
+                workspaceSlug={team.organizationSlug}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       {hasInvitations && (

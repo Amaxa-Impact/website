@@ -37,11 +37,7 @@ const genForSlug = (slug: string) =>
 
     const { isSiteAdmin, workspaceRole } = yield* Effect.all({
       isSiteAdmin: Effect.promise(() =>
-        fetchQuery(
-          api.auth.getIsSiteAdmin,
-          {},
-          { token: session.accessToken },
-        ),
+        fetchQuery(api.auth.getIsSiteAdmin, {}, { token: session.accessToken }),
       ),
       workspaceRole: Effect.promise(() =>
         fetchQuery(
@@ -96,5 +92,29 @@ export async function assertWorkspaceAdminAccess(slug: string) {
 
   if (!isOrganizationAdmin(role)) {
     redirect(`/${slug}`);
+  }
+}
+
+/**
+ * Programs used to be top-level records with their own address. If `slug` is
+ * one of those old addresses (and the person belongs to the organization it
+ * moved into), send them to the program's page instead of a dead end.
+ */
+export async function redirectIfOldAddress(slug: string) {
+  const session = await getSession();
+  const moved = await tryCatch(
+    Effect.runPromise(
+      Effect.promise(() =>
+        fetchQuery(
+          api.programs.findByLegacySlug,
+          { slug },
+          { token: session.accessToken },
+        ),
+      ),
+    ),
+  );
+
+  if (moved.data) {
+    redirect(`/${moved.data.organizationSlug}/program/${moved.data.programId}`);
   }
 }

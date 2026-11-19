@@ -1,16 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useLandingRedirect } from "@/components/landing/use-landing-redirect";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
 
-import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
 import { Skeleton } from "@amaxa/ui/skeleton";
 
 import { useAuthContext } from "~/lib/auth/auth-context";
-import { chooseTeamLanding, isOrganizationAdmin } from "~/lib/landing";
+import {
+  chooseOrganizationPageLanding,
+  chooseTeamLanding,
+  isOrganizationAdmin,
+} from "~/lib/landing";
 import { TeamCard } from "./_components/team-card";
 
 export default function Page() {
@@ -41,13 +43,7 @@ export default function Page() {
   }
 
   if (isAdmin) {
-    return (
-      <AdminView
-        workspace={workspace}
-        user={user}
-        workspaceSlug={workspace.slug}
-      />
-    );
+    return <AdminRedirect workspaceSlug={workspace.slug} />;
   }
 
   return (
@@ -59,77 +55,20 @@ export default function Page() {
   );
 }
 
-function AdminView({
-  workspace,
-  user,
-  workspaceSlug,
-}: {
-  workspace: { id: Id<"workspaces">; name: string; slug: string };
-  user: { id: string; email: string } | null;
-  workspaceSlug: string;
-}) {
-  const projects = useQuery(api.projects.listByWorkspace, {
-    workspaceSlug: workspace.slug,
-  });
-
+/**
+ * Owners and admins have no page of their own at an organization's address:
+ * the list of its programs is the organization's home.
+ */
+function AdminRedirect({ workspaceSlug }: { workspaceSlug: string }) {
+  useLandingRedirect(
+    chooseOrganizationPageLanding({
+      seesAboveTeam: true,
+      organizationSlug: workspaceSlug,
+    }),
+  );
   return (
-    <div className="flex min-h-screen flex-col">
-      <main className="flex-1 p-6">
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight">
-                {workspace.name}
-              </h1>
-              <p className="text-muted-foreground">
-                Welcome back, {user?.email ?? "Admin"}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <h2 className="text-xl font-medium">All teams</h2>
-            {!projects ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <Skeleton className="h-48" />
-                <Skeleton className="h-48" />
-                <Skeleton className="h-48" />
-              </div>
-            ) : projects.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {projects.map((project) => (
-                  <Link
-                    key={project._id}
-                    href={`/${workspaceSlug}/team/${project._id}`}
-                    className="bg-card hover:border-primary/40 border-border group flex flex-col rounded-lg border p-6 transition-all hover:shadow-lg"
-                  >
-                    <h3 className="group-hover:text-primary mb-2 text-lg font-semibold transition-colors">
-                      {project.name}
-                    </h3>
-                    <p className="text-muted-foreground line-clamp-3 flex-1">
-                      {project.description}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <EmptyTeamsState />
-            )}
-          </div>
-
-          <div className="border-border bg-muted/30 rounded-lg border p-8 text-center">
-            <p className="text-muted-foreground">
-              Manage this program's teams and people in the{" "}
-              <Link
-                href={`/${workspaceSlug}/admin/teams`}
-                className="text-primary hover:underline"
-              >
-                Program admin
-              </Link>
-            </p>
-          </div>
-        </div>
-      </main>
+    <div className="flex min-h-screen flex-col p-6">
+      <Skeleton className="h-64" />
     </div>
   );
 }
@@ -230,8 +169,8 @@ function EmptyTeamsState() {
       </div>
       <h3 className="mb-2 text-xl font-semibold">No teams yet</h3>
       <p className="text-muted-foreground max-w-md text-center">
-        {`You aren't on any team in this program yet. Ask a program admin to
-        add you to a team.`}
+        {`You aren't on any team in this organization yet. Ask an organization
+        admin to add you to a team.`}
       </p>
     </div>
   );

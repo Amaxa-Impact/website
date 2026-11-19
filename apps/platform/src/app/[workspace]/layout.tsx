@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
+import { notFound } from "next/navigation";
 import { WorkspaceProvider } from "@/components/workspace/context";
-import { assertWorkspaceAccess } from "@/lib/permissions/workspaces";
+import {
+  hasWorkspaceAccess,
+  redirectIfOldAddress,
+} from "@/lib/permissions/workspaces";
 
 interface WorkspaceLayoutProps {
   children: ReactNode;
@@ -12,7 +16,13 @@ export default async function WorkspaceLayout({
   params,
 }: WorkspaceLayoutProps) {
   const { workspace: slug } = await params;
-  await assertWorkspaceAccess(slug);
+
+  const access = await hasWorkspaceAccess(slug);
+  if (!access.data?.authorized) {
+    // A program that used to have its own address sends people to its page.
+    await redirectIfOldAddress(slug);
+    notFound();
+  }
 
   return <WorkspaceProvider slug={slug}>{children}</WorkspaceProvider>;
 }

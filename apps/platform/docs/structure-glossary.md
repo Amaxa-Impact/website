@@ -161,3 +161,30 @@ would touch many files for no gain): the Convex tables `workspaces`,
 `workspaceToUser`, `projects`, `userToProject`; the `useWorkspace` hook and
 `WorkspaceProvider`; the `[workspace]` and `[projectId]` route parameters; and
 the `/workspaces` page URL (site admins' list of organizations).
+
+## Pages (organization > program > team)
+
+| Address                                                     | What it is                                                                                                                                                                                   | Who                  |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `/`                                                         | **Your programs**: a card per active program of each organization you administer, plus **Your teams** for organizations where you are only on teams                                          | everyone             |
+| `/workspaces`                                               | **All organizations** (super admin): every organization with its program and user counts; clicking one opens it                                                                              | super admin          |
+| `/{org}`                                                    | An organization's own page. Owners and admins go straight to its programs list; everyone else gets their team landing                                                                        | everyone             |
+| `/{org}/admin/programs`                                     | The organization's **Programs** list (create, edit, archive, delete)                                                                                                                         | org admins           |
+| `/{org}/program/{id}`                                       | A **program's page**: its teams, with New team, people, move, delete, Edit program and Settings. Sidebar: back arrow, Home, the program's Teams, and links to the organization's admin pages | org admins           |
+| `/{org}/admin/templates`, `/people` (`/users`), `/settings` | The **organization's** templates, people and settings                                                                                                                                        | org admins           |
+| `/{org}/team/{id}`                                          | A **team's** project: tasks, critical chain, dashboard                                                                                                                                       | the team, and admins |
+
+"Super admin" is ámaxa staff who can see every organization. It is not the
+same as ámaxa, which is an organization like any other.
+
+**Old addresses.** Before the data was fixed, programs were entered as their own
+top-level records (`/team-orca`). Each program remembers that address
+(`programs.legacySlug`) and `/team-orca` redirects to its page. `/{org}/admin/programs/{id}`
+redirects to `/{org}/program/{id}`.
+
+**Fixing data entered one level too high.** `consolidation:consolidateIntoOrganization`
+(internal, dry run first) creates or reuses an organization, turns the named old
+top-level records into programs inside it, and moves their teams, people,
+templates and invitations along. It marks the old records deleted instead of
+erasing them, and re-running it is safe. It has been run on the dev deployment
+only.

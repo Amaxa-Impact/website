@@ -58,3 +58,21 @@ export function chooseOrganizationLanding(input: {
   }
   return { kind: "redirect", href: `/${only.slug}` };
 }
+
+/**
+ * On an organization's own page: owners and admins have nothing to look at
+ * there but the programs list, so they go straight to it. Everyone else stays
+ * for the team landing (see chooseTeamLanding).
+ */
+export function chooseOrganizationPageLanding(input: {
+  seesAboveTeam: boolean;
+  organizationSlug: string;
+}): Landing {
+  if (!input.seesAboveTeam) {
+    return STAY;
+  }
+  return {
+    kind: "redirect",
+    href: `/${input.organizationSlug}/admin/programs`,
+  };
+}

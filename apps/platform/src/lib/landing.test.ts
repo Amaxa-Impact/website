@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   chooseOrganizationLanding,
+  chooseOrganizationPageLanding,
   chooseTeamLanding,
   isOrganizationAdmin,
 } from "./landing";
@@ -102,6 +103,26 @@ describe("chooseOrganizationLanding", () => {
     ).toEqual({ kind: "stay" });
     expect(
       chooseOrganizationLanding({ isSiteAdmin: false, organizations: [] }),
+    ).toEqual({ kind: "stay" });
+  });
+});
+
+describe("chooseOrganizationPageLanding", () => {
+  it("sends admins to the organization's programs list", () => {
+    expect(
+      chooseOrganizationPageLanding({
+        seesAboveTeam: true,
+        organizationSlug: "amaxa",
+      }),
+    ).toEqual({ kind: "redirect", href: "/amaxa/admin/programs" });
+  });
+
+  it("leaves everyone else on the page for their team landing", () => {
+    expect(
+      chooseOrganizationPageLanding({
+        seesAboveTeam: false,
+        organizationSlug: "amaxa",
+      }),
     ).toEqual({ kind: "stay" });
   });
 });

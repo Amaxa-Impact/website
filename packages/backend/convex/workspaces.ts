@@ -311,6 +311,7 @@ export const listAll = siteAdminQuery({
       createdBy: v.string(),
       createdAt: v.number(),
       userCount: v.number(),
+      programCount: v.number(),
     }),
   ),
   handler: async (ctx) => {
@@ -327,6 +328,18 @@ export const listAll = siteAdminQuery({
       membershipsByWorkspace.set(wsId, (membershipsByWorkspace.get(wsId) ?? 0) + 1);
     }
 
+    // Active programs per organization.
+    const activePrograms = await ctx.db
+      .query("programs")
+      .withIndex("by_workspaceId_and_status")
+      .collect();
+    const programsByWorkspace = new Map<string, number>();
+    for (const program of activePrograms) {
+      if (program.status !== "active") continue;
+      const key = program.workspaceId.toString();
+      programsByWorkspace.set(key, (programsByWorkspace.get(key) ?? 0) + 1);
+    }
+
     return activeWorkspaces.map((workspace) => ({
       _id: workspace._id,
       _creationTime: workspace._creationTime,
@@ -335,6 +348,7 @@ export const listAll = siteAdminQuery({
       createdBy: workspace.createdBy,
       createdAt: workspace.createdAt,
       userCount: membershipsByWorkspace.get(workspace._id.toString()) ?? 0,
+      programCount: programsByWorkspace.get(workspace._id.toString()) ?? 0,
     }));
   },
 });

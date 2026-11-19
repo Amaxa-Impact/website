@@ -84,6 +84,7 @@ export function WorkspacesPageClient({
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Slug</TableHead>
+                  <TableHead>Programs</TableHead>
                   <TableHead>Users</TableHead>
                   <TableHead>Created</TableHead>
                 </TableRow>
@@ -93,15 +94,16 @@ export function WorkspacesPageClient({
                   <TableRow
                     className="hover:bg-muted/50 hover:border-l-primary group cursor-pointer transition-all hover:border-l-2"
                     key={workspace._id}
-                    onClick={() =>
-                      router.push(`/${workspace.slug}/admin/settings`)
-                    }
+                    onClick={() => router.push(`/${workspace.slug}`)}
                   >
                     <TableCell className="font-medium">
                       {workspace.name}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {workspace.slug}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {workspace.programCount}
                     </TableCell>
                     <TableCell>
                       <span className="bg-muted inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium">

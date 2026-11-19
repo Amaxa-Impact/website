@@ -269,27 +269,35 @@ export const getUserRole = query({
       throw new ConvexError("Either workspaceId or slug must be provided");
     }
 
+    const { slug } = args;
+    const organization = args.workspaceId
+      ? await ctx.db.get(args.workspaceId)
+      : typeof slug === "string"
+        ? await ctx.db
+            .query("workspaces")
+            .withIndex("by_slug", (q) => q.eq("slug", slug))
+            .unique()
+        : null;
+
+    if (organization === null) {
+      if (args.workspaceId) {
+        return null;
+      }
+      throw new ConvexError("Workspace not found");
+    }
+
+    // A deleted organization is gone for everyone, including its old owner and
+    // a super admin (its people may still have rows, which is why this check
+    // has to come first).
+    if (organization.deletedAt !== undefined) {
+      return null;
+    }
+
     if (await isSiteAdmin(ctx, currentUserId)) {
       return "owner";
     }
 
-    if (args.workspaceId) {
-      return await getEntryRole(ctx, currentUserId, args.workspaceId);
-    }
-
-    const { slug } = args;
-    if (typeof slug === "string") {
-      const workspace = await ctx.db
-        .query("workspaces")
-        .withIndex("by_slug", (q) => q.eq("slug", slug))
-        .unique();
-      if (!workspace) {
-        throw new ConvexError("Workspace not found");
-      }
-      return await getEntryRole(ctx, currentUserId, workspace._id);
-    }
-
-    return null;
+    return await getEntryRole(ctx, currentUserId, organization._id);
   },
 });
 

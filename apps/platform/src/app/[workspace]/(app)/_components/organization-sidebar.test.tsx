@@ -3,30 +3,38 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrganizationSidebar } from "./organization-sidebar";
 
-const { state } = vi.hoisted(() => ({
+const { state, queries } = vi.hoisted(() => ({
   state: {
     userRole: "admin" as "owner" | "admin" | "member",
-    isSiteAdmin: false,
+    isSuperAdmin: false,
+    programId: undefined as string | undefined,
+    pathname: "/amaxa/program/p1",
   },
+  queries: new Map<string, unknown>(),
 }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/team-orca" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => state.pathname,
+  useParams: () => (state.programId ? { programId: state.programId } : {}),
+}));
 vi.mock("convex/react", () => ({
-  useQuery: () => [
-    { _id: "t1", name: "Orca Fundraiser", workspaceId: "ws1", role: "coach" },
-  ],
+  useQuery: (key: string, args: unknown) =>
+    args === "skip" ? undefined : queries.get(key),
 }));
 vi.mock("@amaxa/backend/_generated/api", () => ({
-  api: { projects: { listForUser: "projects.listForUser" } },
+  api: {
+    programs: { listTeams: "programs.listTeams" },
+    projects: { listForUser: "projects.listForUser" },
+  },
 }));
 vi.mock("@/components/workspace/context", () => ({
   useWorkspace: () => ({
-    workspace: { id: "ws1", name: "Program: Fall Cohort", slug: "team-orca" },
+    workspace: { id: "ws1", name: "ámaxa", slug: "amaxa" },
     userRole: state.userRole,
   }),
 }));
 vi.mock("~/lib/auth/auth-context", () => ({
-  useAuthContext: () => ({ isAdmin: state.isSiteAdmin }),
+  useAuthContext: () => ({ isAdmin: state.isSuperAdmin }),
 }));
 vi.mock("@/components/dashboard/sidebar/nav-user", () => ({
   NavUser: () => null,
@@ -50,58 +58,104 @@ vi.mock("@amaxa/ui/sidebar", () => {
   };
 });
 
+const hrefOf = (name: string) =>
+  screen.getByRole("link", { name }).getAttribute("href");
+
 beforeEach(() => {
   state.userRole = "admin";
-  state.isSiteAdmin = false;
+  state.isSuperAdmin = false;
+  state.programId = "p1";
+  state.pathname = "/amaxa/program/p1";
+  queries.clear();
+  queries.set("programs.listTeams", [
+    { projectId: "t1", name: "Orca Fundraiser" },
+    { projectId: "t2", name: "Bake Sale Fundraiser" },
+  ]);
+  queries.set("projects.listForUser", [
+    { _id: "t9", name: "My team", workspaceId: "ws1", role: "coach" },
+    { _id: "t8", name: "Elsewhere", workspaceId: "other", role: "coach" },
+  ]);
 });
 
-describe("sidebar on a program's home page", () => {
-  it("starts with a back arrow to the list of programs, not the program's name", () => {
+describe("sidebar on a program's page", () => {
+  it("starts with a back arrow to the list of programs, not a name", () => {
     const { container } = render(<OrganizationSidebar />);
 
     const back = screen.getByRole("link", { name: "Back to your programs" });
     expect(back.getAttribute("href")).toBe("/");
     expect(back.textContent).toBe("");
-    expect(container.textContent).not.toContain("Program: Fall Cohort");
-    expect(container.textContent).not.toContain("All organizations");
+    expect(container.textContent).not.toContain("ámaxa");
   });
 
   it("labels the home group Program, with Home beneath it", () => {
-    const { container } = render(<OrganizationSidebar />);
-
-    expect(container.textContent).toContain("Program");
-    expect(container.textContent).not.toMatch(/^Organization(?!\s*admin)/);
-    expect(
-      screen.getByRole("link", { name: "Home" }).getAttribute("href"),
-    ).toBe("/team-orca");
+    render(<OrganizationSidebar />);
+    expect(screen.getByText("Program")).toBeTruthy();
+    expect(hrefOf("Home")).toBe("/amaxa/program/p1");
   });
 
-  it("still lists the program's teams under Teams", () => {
+  it("lists this program's teams, not the person's other teams", () => {
+    render(<OrganizationSidebar />);
+    expect(hrefOf("Orca Fundraiser")).toBe("/amaxa/team/t1");
+    expect(hrefOf("Bake Sale Fundraiser")).toBe("/amaxa/team/t2");
+    expect(screen.queryByRole("link", { name: "My team" })).toBeNull();
+  });
+
+  it("gives admins links to the organization's own admin pages", () => {
+    render(<OrganizationSidebar />);
+    expect(screen.getByText("Organization")).toBeTruthy();
+    expect(hrefOf("All programs")).toBe("/amaxa/admin/programs");
+    expect(hrefOf("People")).toBe("/amaxa/admin/users");
+    expect(hrefOf("Templates")).toBe("/amaxa/admin/templates");
+    expect(hrefOf("Settings")).toBe("/amaxa/admin/settings");
+  });
+
+  it("has no organization admin links for someone who is not an admin", () => {
+    state.userRole = "member";
+    render(<OrganizationSidebar />);
+    expect(screen.queryByRole("link", { name: "All programs" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+  });
+
+  it("says No teams for an empty program", () => {
+    queries.set("programs.listTeams", []);
+    render(<OrganizationSidebar />);
+    expect(screen.getByText("No teams")).toBeTruthy();
+  });
+
+  it("shows super admins a Super admin group, and nobody else", () => {
+    const { container, unmount } = render(<OrganizationSidebar />);
+    expect(container.textContent).not.toContain("Super admin");
+    unmount();
+
+    state.isSuperAdmin = true;
+    render(<OrganizationSidebar />);
+    expect(screen.getByText("Super admin")).toBeTruthy();
+    expect(hrefOf("All organizations")).toBe("/workspaces");
+  });
+});
+
+describe("sidebar on an organization's page (for people who are only on teams)", () => {
+  beforeEach(() => {
+    state.programId = undefined;
+    state.userRole = "member";
+    state.pathname = "/amaxa";
+  });
+
+  it("labels the group Organization and lists only the person's own teams", () => {
+    render(<OrganizationSidebar />);
+    expect(screen.getByText("Organization")).toBeTruthy();
+    expect(hrefOf("Home")).toBe("/amaxa");
+    expect(hrefOf("My team")).toBe("/amaxa/team/t9");
+    expect(screen.queryByRole("link", { name: "Elsewhere" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Orca Fundraiser" })).toBeNull();
+  });
+
+  it("still starts with the back arrow", () => {
     render(<OrganizationSidebar />);
     expect(
       screen
-        .getByRole("link", { name: "Orca Fundraiser" })
+        .getByRole("link", { name: "Back to your programs" })
         .getAttribute("href"),
-    ).toBe("/team-orca/team/t1");
-  });
-
-  it("sends admins to the Teams page, and People, under the program admin heading", () => {
-    const { container } = render(<OrganizationSidebar />);
-
-    expect(container.textContent).toContain("Program admin");
-    expect(container.textContent).not.toContain("Organization admin");
-    expect(
-      screen.getByRole("link", { name: "Teams" }).getAttribute("href"),
-    ).toBe("/team-orca/admin/teams");
-    expect(
-      screen.getByRole("link", { name: "People" }).getAttribute("href"),
-    ).toBe("/team-orca/admin/users");
-  });
-
-  it("shows no admin links to someone who is not an admin", () => {
-    state.userRole = "member";
-    const { container } = render(<OrganizationSidebar />);
-    expect(container.textContent).not.toContain("Program admin");
-    expect(screen.queryByRole("link", { name: "People" })).toBeNull();
+    ).toBe("/");
   });
 });

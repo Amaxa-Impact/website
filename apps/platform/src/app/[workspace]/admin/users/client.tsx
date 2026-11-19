@@ -589,7 +589,7 @@ function InviteUserDialog({
       <DialogHeader>
         <DialogTitle>Invite User</DialogTitle>
         <DialogDescription>
-          Send an invitation to join this program.
+          Send an invitation to join this organization.
         </DialogDescription>
       </DialogHeader>
 
@@ -647,7 +647,7 @@ function InviteUserDialog({
                   </SelectContent>
                 </Select>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  Admins can manage program settings and invite people
+                  Admins can manage organization settings and invite people
                 </p>
               </FieldContent>
             </Field>

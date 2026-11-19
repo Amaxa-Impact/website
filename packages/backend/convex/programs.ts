@@ -1,3 +1,4 @@
+import { doc } from "convex-helpers/validators";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -7,6 +8,7 @@ import { workspaceMutation, workspaceQuery } from "./custom";
 import {
   assertProgramAdmin,
   assertTeamAccess,
+  getEntryRole,
   requireAuth,
 } from "./permissions";
 import {
@@ -19,22 +21,15 @@ import {
   programStatusValidator,
   resolveProgramSettings,
 } from "./programFields";
+import schema from "./schema";
 import { missingStaff, teamStaffing } from "./teamRules";
 
-const programDocValidator = v.object({
-  _id: v.id("programs"),
-  _creationTime: v.number(),
-  workspaceId: v.id("workspaces"),
-  name: v.string(),
-  description: v.optional(v.string()),
-  status: programStatusValidator,
-  startDate: v.optional(v.string()),
-  endDate: v.optional(v.string()),
-  settings: v.optional(programSettingsValidator),
-  isDefault: v.optional(v.boolean()),
-  createdBy: v.string(),
-  createdAt: v.number(),
-});
+/**
+ * A program as stored. Derived from the schema, so a field added to the table
+ * (like legacySlug) can never be missing here and break the queries that
+ * return programs.
+ */
+export const programDocValidator = doc(schema, "programs");
 
 /** Settings with every default filled in, for screens that show the result. */
 const resolvedSettingsValidator = v.object({
@@ -46,7 +41,7 @@ const resolvedSettingsValidator = v.object({
   memberLabel: v.string(),
 });
 
-const programSummaryValidator = v.object({
+export const programSummaryValidator = v.object({
   program: programDocValidator,
   resolvedSettings: resolvedSettingsValidator,
   // Each team is one project, so this is also the number of projects.
@@ -105,6 +100,99 @@ async function requireProgramAdmin(
   const userId = await requireAuth(ctx);
   return await assertProgramAdmin(ctx, userId, programId);
 }
+
+/**
+ * The programs a person can open from the home page: the active programs of
+ * every organization where they are an owner or admin. Plain members and
+ * team-only people have no program pages (they go to their team), and a super
+ * admin only gets the organizations they belong to: the all-organizations page
+ * is where they see the rest.
+ */
+export const listForUser = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      programId: v.id("programs"),
+      name: v.string(),
+      description: v.optional(v.string()),
+      startDate: v.optional(v.string()),
+      endDate: v.optional(v.string()),
+      teamCount: v.number(),
+      organization: v.object({ slug: v.string(), name: v.string() }),
+    }),
+  ),
+  handler: async (ctx) => {
+    const userId = await requireAuth(ctx);
+    const memberships = await ctx.db
+      .query("workspaceToUser")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .collect();
+
+    const rows = [];
+    for (const membership of memberships) {
+      if (membership.role !== "owner" && membership.role !== "admin") {
+        continue;
+      }
+      const organization = await ctx.db.get(membership.workspaceId);
+      if (!organization || organization.deletedAt !== undefined) {
+        continue;
+      }
+      const programs = await ctx.db
+        .query("programs")
+        .withIndex("by_workspaceId_and_status", (q) =>
+          q.eq("workspaceId", organization._id).eq("status", "active"),
+        )
+        .collect();
+      for (const program of programs) {
+        rows.push({
+          programId: program._id,
+          name: program.name,
+          description: program.description,
+          startDate: program.startDate,
+          endDate: program.endDate,
+          teamCount: await countTeams(ctx, program._id),
+          organization: { slug: organization.slug, name: organization.name },
+        });
+      }
+    }
+    return rows.sort(
+      (a, b) =>
+        a.organization.name.localeCompare(b.organization.name) ||
+        a.name.localeCompare(b.name),
+    );
+  },
+});
+
+/**
+ * Where an old address went. Programs that used to be their own top-level
+ * record remember that record's slug, so `/old-slug` can redirect to the
+ * program's page. Only people who belong to that organization get an answer.
+ */
+export const findByLegacySlug = query({
+  args: { slug: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({ organizationSlug: v.string(), programId: v.id("programs") }),
+  ),
+  handler: async (ctx, args) => {
+    const userId = await requireAuth(ctx);
+    const program = await ctx.db
+      .query("programs")
+      .withIndex("by_legacySlug", (q) => q.eq("legacySlug", args.slug))
+      .first();
+    if (!program) {
+      return null;
+    }
+    const organization = await ctx.db.get(program.workspaceId);
+    if (!organization || organization.deletedAt !== undefined) {
+      return null;
+    }
+    if ((await getEntryRole(ctx, userId, organization._id)) === null) {
+      return null;
+    }
+    return { organizationSlug: organization.slug, programId: program._id };
+  },
+});
 
 /** Every program in an organization, newest last, with its team count. */
 export const listByWorkspace = workspaceQuery({

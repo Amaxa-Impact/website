@@ -1,41 +1,25 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Id } from "@amaxa/backend/_generated/dataModel";
-
 import { HomeClient } from "./home-client";
 
-const { useQueryMock } = vi.hoisted(() => ({
-  useQueryMock: vi.fn(),
+const { queries } = vi.hoisted(() => ({
+  queries: new Map<string, unknown>(),
 }));
 
 vi.mock("convex/react", () => ({
-  useQuery: useQueryMock,
+  useQuery: (key: string) => queries.get(key),
 }));
 
 vi.mock("@amaxa/backend/_generated/api", () => ({
   api: {
-    workspaces: {
-      listForUser: "workspaces.listForUser",
-    },
+    programs: { listForUser: "programs.listForUser" },
+    workspaces: { listForUser: "workspaces.listForUser" },
+    projects: { listForUser: "projects.listForUser" },
     workspaceInvitations: {
       listPendingForUser: "workspaceInvitations.listPendingForUser",
     },
   },
-}));
-
-vi.mock("./organization-card", () => ({
-  OrganizationCard: ({
-    role,
-    workspace,
-  }: {
-    role: string;
-    workspace: { name: string };
-  }) => (
-    <div data-testid="organization-card">
-      {workspace.name}:{role}
-    </div>
-  ),
 }));
 
 vi.mock("./invitation-card", () => ({
@@ -46,79 +30,120 @@ vi.mock("./invitation-card", () => ({
   }) => <div data-testid="invitation-card">{invitation.workspaceName}</div>,
 }));
 
-const workspaceRows = [
-  {
-    workspace: {
-      _id: "ws_1" as Id<"workspaces">,
-      slug: "acme",
-      name: "Acme",
-    },
-    role: "owner" as const,
-  },
-  {
-    workspace: {
-      _id: "ws_2" as Id<"workspaces">,
-      slug: "beta",
-      name: "Beta",
-    },
-    role: "member" as const,
-  },
-];
+const program = (id: string, name: string, teamCount = 2) => ({
+  programId: id,
+  name,
+  teamCount,
+  organization: { slug: "amaxa", name: "ámaxa" },
+});
 
-const invitationRows = [
-  {
-    _id: "inv_1" as Id<"workspaceInvitations">,
-    workspaceId: "ws_1" as Id<"workspaces">,
-    email: "member@example.com",
-    role: "member" as const,
-    token: "token-1",
-    workspaceName: "Gamma Workspace",
-    workspaceSlug: "gamma",
-  },
-];
+const organization = (
+  id: string,
+  slug: string,
+  role: "owner" | "admin" | "member",
+) => ({ workspace: { _id: id, slug, name: slug }, role });
 
-describe("HomeClient integration", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+const invitation = {
+  _id: "inv_1",
+  workspaceId: "ws_1",
+  email: "member@example.com",
+  role: "member",
+  token: "token-1",
+  workspaceName: "Naamal",
+  workspaceSlug: "naamal",
+};
 
-  it("renders loading skeleton while queries are pending", () => {
-    useQueryMock.mockReturnValue(undefined);
+beforeEach(() => {
+  queries.clear();
+  queries.set("programs.listForUser", []);
+  queries.set("workspaces.listForUser", []);
+  queries.set("projects.listForUser", []);
+  queries.set("workspaceInvitations.listPendingForUser", []);
+});
 
+describe("HomeClient", () => {
+  it("shows a skeleton while anything is still loading", () => {
+    queries.delete("projects.listForUser");
     render(<HomeClient />);
 
     expect(document.querySelector(".animate-pulse")).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "Your programs" })).toBeNull();
   });
 
-  it("renders program cards and pending invitations", () => {
-    useQueryMock.mockImplementation((query: string) => {
-      if (query === "workspaces.listForUser") {
-        return workspaceRows;
-      }
-
-      return invitationRows;
-    });
-
+  it("lists the person's programs, each opening its program page", () => {
+    queries.set("programs.listForUser", [
+      program("p1", "Fall Cohort"),
+      program("p2", "Undergraduate Research", 1),
+    ]);
+    queries.set("workspaces.listForUser", [
+      organization("o1", "amaxa", "owner"),
+    ]);
     render(<HomeClient />);
 
     expect(screen.getByRole("heading", { name: "Your programs" })).toBeTruthy();
-    expect(screen.getAllByTestId("organization-card")).toHaveLength(2);
+    const card = screen.getByRole("link", { name: /Fall Cohort/ });
+    expect(card.getAttribute("href")).toBe("/amaxa/program/p1");
+    expect(card.textContent).toContain("ámaxa");
+    expect(card.textContent).toContain("2 teams");
+    expect(
+      screen.getByRole("link", { name: /Undergraduate Research/ }).textContent,
+    ).toContain("1 team");
+  });
+
+  it("lists the teams of someone who is only on teams, with no programs", () => {
+    queries.set("workspaces.listForUser", [
+      organization("o2", "naamal", "member"),
+    ]);
+    queries.set("projects.listForUser", [
+      {
+        _id: "t1",
+        name: "Team Orca",
+        description: "Fundraiser",
+        role: "coach",
+        workspaceId: "o2",
+      },
+    ]);
+    render(<HomeClient />);
+
+    expect(screen.getByRole("heading", { name: "Your teams" })).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Team Orca/ }).getAttribute("href"),
+    ).toBe("/naamal/team/t1");
+    // Teams are enough: no "no programs" message.
+    expect(screen.queryByText("No programs yet")).toBeNull();
+  });
+
+  it("does not repeat an admin's teams: they come through their programs", () => {
+    queries.set("programs.listForUser", [program("p1", "Fall Cohort")]);
+    queries.set("workspaces.listForUser", [
+      organization("o1", "amaxa", "admin"),
+    ]);
+    queries.set("projects.listForUser", [
+      {
+        _id: "t1",
+        name: "Orca Fundraiser",
+        description: "",
+        role: "coach",
+        workspaceId: "o1",
+      },
+    ]);
+    render(<HomeClient />);
+
+    expect(screen.queryByRole("heading", { name: "Your teams" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Orca Fundraiser/ })).toBeNull();
+  });
+
+  it("lists pending invitations", () => {
+    queries.set("workspaceInvitations.listPendingForUser", [invitation]);
+    render(<HomeClient />);
+
     expect(
       screen.getByRole("heading", { name: "Pending Invitations" }),
     ).toBeTruthy();
     expect(screen.getAllByTestId("invitation-card")).toHaveLength(1);
   });
 
-  it("shows empty state guidance when no program exists", () => {
-    useQueryMock.mockImplementation((query: string) => {
-      if (query === "workspaces.listForUser") {
-        return [];
-      }
-
-      return [];
-    });
-
+  it("explains an empty home page", () => {
     render(<HomeClient />);
 
     expect(screen.getByText("No programs yet")).toBeTruthy();
@@ -129,15 +154,8 @@ describe("HomeClient integration", () => {
     ).toBeTruthy();
   });
 
-  it("changes empty-state copy when invitations exist", () => {
-    useQueryMock.mockImplementation((query: string) => {
-      if (query === "workspaces.listForUser") {
-        return [];
-      }
-
-      return invitationRows;
-    });
-
+  it("points to the invitation when there is one and nothing else", () => {
+    queries.set("workspaceInvitations.listPendingForUser", [invitation]);
     render(<HomeClient />);
 
     expect(screen.getByText("No programs yet")).toBeTruthy();

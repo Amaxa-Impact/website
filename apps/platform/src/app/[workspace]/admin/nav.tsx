@@ -46,15 +46,15 @@ export function OrganizationNav() {
   const { workspace } = useWorkspace();
   const { isAdmin: isSiteAdmin } = useAuthContext();
   const pathname = usePathname();
-  // /workspaces is site-admin only, so workspace admins go back to their own
-  // workspace instead.
-  const backHref = isSiteAdmin ? "/workspaces" : `/${workspace.slug}`;
+  // The list of organizations is for super admins; everyone else goes back to
+  // their programs. (The organization's own address would only come back here.)
+  const backHref = isSiteAdmin ? "/workspaces" : "/";
 
   const activeTab = useMemo(() => {
     if (pathname.includes("/settings")) return "settings";
     if (pathname.includes("/users")) return "users";
     if (pathname.includes("/templates")) return "templates";
-    return "teams";
+    return "programs";
   }, [pathname]);
 
   const baseUrl = `/${workspace.slug}/admin`;
@@ -84,11 +84,11 @@ export function OrganizationNav() {
 
         <div className="-mb-px flex shrink-0">
           <NavTab
-            href={`${baseUrl}/teams`}
-            isActive={activeTab === "teams"}
+            href={`${baseUrl}/programs`}
+            isActive={activeTab === "programs"}
             icon={<IconFolder className="size-4" />}
           >
-            <span className="hidden sm:inline">Teams</span>
+            <span className="hidden sm:inline">Programs</span>
           </NavTab>
           <NavTab
             href={`${baseUrl}/templates`}
