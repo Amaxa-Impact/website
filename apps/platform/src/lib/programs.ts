@@ -1,4 +1,4 @@
-import { DEFAULT_PROGRAM_SETTINGS } from "@amaxa/backend/programFields";
+import { DEFAULT_PROGRAM_SETTINGS } from "./program-defaults";
 
 /** Small pure helpers for the program and team admin screens. */
 

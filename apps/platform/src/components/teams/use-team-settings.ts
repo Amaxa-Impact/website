@@ -4,7 +4,8 @@ import { useQuery } from "convex/react";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
-import { DEFAULT_PROGRAM_SETTINGS } from "@amaxa/backend/programFields";
+
+import { DEFAULT_PROGRAM_SETTINGS } from "~/lib/program-defaults";
 
 /**
  * What a team's program says about the team's own screens: the words for Coach
