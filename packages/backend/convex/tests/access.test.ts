@@ -841,3 +841,77 @@ describe("admins can do everything inside their teams", () => {
     }
   });
 });
+
+describe("programs.listAllTeams", () => {
+  const list = (env: Env, subject: string) =>
+    env
+      .as(subject)
+      .query(api.programs.listAllTeams, { workspaceSlug: "naamal" });
+
+  it("lists every team, whatever inner program it is in, with people and staffing", async () => {
+    const env = await setup();
+    const teams = await list(env, "ws_admin");
+
+    // Team A is in a program, Team B is in none: both appear.
+    expect(teams.map((t) => t.name).sort()).toEqual(["Team A", "Team B"]);
+    const a = teams.find((t) => t.name === "Team A");
+    expect(a).toMatchObject({
+      projectId: env.teamA,
+      coachCount: 1,
+      memberCount: 2,
+    });
+    expect(a?.staffing).toEqual({
+      coachesNeeded: 0,
+      membersNeeded: 0,
+      complete: true,
+    });
+    // Team B has one coach and one member, so it still needs a member.
+    const b = teams.find((t) => t.name === "Team B");
+    expect(b?.staffing).toEqual({
+      coachesNeeded: 0,
+      membersNeeded: 1,
+      complete: false,
+    });
+    expect(a?.people.map((p) => `${p.userId}:${p.role}`).sort()).toEqual([
+      "coach_a:coach",
+      "member_a:member",
+      "org_member:member",
+    ]);
+  });
+
+  it("flags a team that is short of people", async () => {
+    const env = await setup();
+    const emptyId = await env.as("ws_admin").mutation(api.projects.create, {
+      workspaceSlug: "naamal",
+      name: "Empty team",
+      description: "",
+    });
+    const teams = await list(env, "ws_admin");
+    const empty = teams.find((t) => t.projectId === emptyId);
+    expect(empty?.staffing).toEqual({
+      coachesNeeded: 1,
+      membersNeeded: 2,
+      complete: false,
+    });
+  });
+
+  it("never includes another organization's teams", async () => {
+    const env = await setup();
+    const names = (await list(env, "ws_admin")).map((t) => t.name);
+    expect(names).not.toContain("Other team");
+  });
+
+  it("is an admin view: site admins yes; coaches, members, outsiders and other admins no", async () => {
+    const env = await setup();
+    await expect(list(env, "site_admin")).resolves.toHaveLength(2);
+    for (const subject of [
+      "coach_a",
+      "member_a",
+      "org_member",
+      "outsider",
+      "other_admin",
+    ]) {
+      await expect(list(env, subject)).rejects.toThrow();
+    }
+  });
+});

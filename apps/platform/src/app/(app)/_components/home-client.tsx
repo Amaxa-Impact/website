@@ -38,7 +38,7 @@ export function HomeClient() {
 
   return (
     <div className="container mx-auto max-w-4xl px-6 py-8">
-      <h1 className="mb-8 text-2xl font-semibold">Your organizations</h1>
+      <h1 className="mb-8 text-2xl font-semibold">Your programs</h1>
 
       {hasWorkspaces ? (
         <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -51,7 +51,7 @@ export function HomeClient() {
           ))}
         </div>
       ) : (
-        <EmptyOrganizationsState hasInvitations={hasInvitations} />
+        <EmptyProgramsState hasInvitations={hasInvitations} />
       )}
 
       {hasInvitations && (
@@ -68,11 +68,7 @@ export function HomeClient() {
   );
 }
 
-function EmptyOrganizationsState({
-  hasInvitations,
-}: {
-  hasInvitations: boolean;
-}) {
+function EmptyProgramsState({ hasInvitations }: { hasInvitations: boolean }) {
   return (
     <div className="bg-muted/30 border-border flex flex-col items-center justify-center rounded-lg border border-dashed py-12">
       <div className="text-muted-foreground mb-2 text-4xl">
@@ -93,11 +89,11 @@ function EmptyOrganizationsState({
           <rect width="7" height="5" x="3" y="16" rx="1" />
         </svg>
       </div>
-      <h3 className="mb-1 text-lg font-medium">No organizations yet</h3>
+      <h3 className="mb-1 text-lg font-medium">No programs yet</h3>
       <p className="text-muted-foreground text-sm">
         {hasInvitations
           ? "Accept an invitation below to get started"
-          : "You'll see your organizations here once you're added to one"}
+          : "You'll see your programs here once you're added to one"}
       </p>
     </div>
   );

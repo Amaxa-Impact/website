@@ -36,7 +36,7 @@ export function WorkspaceSettingsClient() {
   return (
     <AdminContainer
       title="Settings"
-      description={`Configure ${workspace.name} workspace settings`}
+      description={`Configure ${workspace.name} settings`}
     >
       <WorkspaceNameForm workspace={workspace} />
       <DangerZone
@@ -67,12 +67,12 @@ function WorkspaceNameForm({ workspace }: { workspace: WorkspaceData }) {
           workspaceSlug: workspace.slug,
           name: value.name.trim(),
         });
-        toast.success("Organization name updated");
+        toast.success("Program name updated");
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
-            : "Failed to update workspace name",
+            : "Failed to update program name",
         );
       }
     },
@@ -81,14 +81,14 @@ function WorkspaceNameForm({ workspace }: { workspace: WorkspaceData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Organization settings</CardTitle>
+        <CardTitle>Program settings</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
           <form.Field name="name">
             {(field) => (
               <Field>
-                <FieldLabel htmlFor={field.name}>Organization name</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Program name</FieldLabel>
                 <FieldContent>
                   <Input
                     id={field.name}
@@ -111,7 +111,7 @@ function WorkspaceNameForm({ workspace }: { workspace: WorkspaceData }) {
           </form.Field>
 
           <Field>
-            <FieldLabel>Organization slug</FieldLabel>
+            <FieldLabel>Program slug</FieldLabel>
             <FieldContent>
               <Input value={workspace.slug} disabled />
               <p className="text-muted-foreground mt-1 text-xs">
@@ -154,11 +154,11 @@ function DangerZone({
     setIsDeleting(true);
     try {
       await deleteWorkspace({ slug: workspaceId });
-      toast.success("Organization deleted");
+      toast.success("Program deleted");
       onDeleted();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Failed to delete workspace",
+        error instanceof Error ? error.message : "Failed to delete program",
       );
     } finally {
       setIsDeleting(false);
@@ -173,9 +173,9 @@ function DangerZone({
       <CardContent>
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-medium">Delete organization</p>
+            <p className="font-medium">Delete program</p>
             <p className="text-muted-foreground text-sm">
-              Permanently delete this workspace and all its data
+              Permanently delete this program and all its data
             </p>
           </div>
           <AlertDialog>
@@ -189,10 +189,10 @@ function DangerZone({
             />
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete organization?</AlertDialogTitle>
+                <AlertDialogTitle>Delete program?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete the
-                  workspace and remove all associated data.
+                  program and remove all associated data.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -202,7 +202,7 @@ function DangerZone({
                   disabled={isDeleting}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
-                  {isDeleting ? "Deleting..." : "Delete organization"}
+                  {isDeleting ? "Deleting..." : "Delete program"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

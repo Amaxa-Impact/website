@@ -185,7 +185,7 @@ export function WorkspaceUsersClient() {
 
   return (
     <AdminContainer
-      title="Users"
+      title="People"
       description={`Manage members and invitations for ${workspace.name}`}
       actions={
         <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
@@ -589,7 +589,7 @@ function InviteUserDialog({
       <DialogHeader>
         <DialogTitle>Invite User</DialogTitle>
         <DialogDescription>
-          Send an invitation to join this workspace.
+          Send an invitation to join this program.
         </DialogDescription>
       </DialogHeader>
 
@@ -647,7 +647,7 @@ function InviteUserDialog({
                   </SelectContent>
                 </Select>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  Admins can manage workspace settings and invite users
+                  Admins can manage program settings and invite people
                 </p>
               </FieldContent>
             </Field>

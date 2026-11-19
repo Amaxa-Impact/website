@@ -92,7 +92,7 @@ export function InviteAcceptClient({
         <CardHeader className="text-center">
           <h1 className="text-2xl font-bold">Organization invitation</h1>
           <p className="text-muted-foreground">
-            You've been invited to join a workspace
+            You've been invited to join an organization
           </p>
         </CardHeader>
 

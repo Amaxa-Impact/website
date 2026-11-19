@@ -4,10 +4,10 @@ interface AdminProjectsPageProps {
   params: Promise<{ workspace: string }>;
 }
 
-/** Projects are managed as teams inside programs now. */
+/** Teams have their own page now. */
 export default async function AdminProjectsPage({
   params,
 }: AdminProjectsPageProps) {
   const { workspace } = await params;
-  redirect(`/${workspace}/admin/programs`);
+  redirect(`/${workspace}/admin/teams`);
 }

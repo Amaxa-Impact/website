@@ -70,7 +70,7 @@ export const ProfileDropdown = memo(function ProfileDropdown() {
             <DropdownMenuGroup>
               <DropdownMenuItem render={<Link href="/workspaces" />}>
                 <Shield className="mr-2 h-4 w-4" />
-                Admin
+                Super admin
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

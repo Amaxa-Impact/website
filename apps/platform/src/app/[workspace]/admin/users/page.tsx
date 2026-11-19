@@ -4,8 +4,8 @@ import { requireSiteAdmin } from "@/lib/auth/dal";
 import { WorkspaceUsersClient } from "./client";
 
 export const metadata: Metadata = {
-  title: "Organization Users",
-  description: "Manage workspace members and invitations",
+  title: "Program People",
+  description: "Manage program members and invitations",
 };
 
 export default async function WorkspaceUsersPage() {

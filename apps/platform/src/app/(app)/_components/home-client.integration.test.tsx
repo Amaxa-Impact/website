@@ -88,12 +88,10 @@ describe("HomeClient integration", () => {
     render(<HomeClient />);
 
     expect(document.querySelector(".animate-pulse")).not.toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: "Your organizations" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your programs" })).toBeNull();
   });
 
-  it("renders organization cards and pending invitations", () => {
+  it("renders program cards and pending invitations", () => {
     useQueryMock.mockImplementation((query: string) => {
       if (query === "workspaces.listForUser") {
         return workspaceRows;
@@ -104,9 +102,7 @@ describe("HomeClient integration", () => {
 
     render(<HomeClient />);
 
-    expect(
-      screen.getByRole("heading", { name: "Your organizations" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your programs" })).toBeTruthy();
     expect(screen.getAllByTestId("organization-card")).toHaveLength(2);
     expect(
       screen.getByRole("heading", { name: "Pending Invitations" }),
@@ -114,7 +110,7 @@ describe("HomeClient integration", () => {
     expect(screen.getAllByTestId("invitation-card")).toHaveLength(1);
   });
 
-  it("shows empty state guidance when no organization exists", () => {
+  it("shows empty state guidance when no program exists", () => {
     useQueryMock.mockImplementation((query: string) => {
       if (query === "workspaces.listForUser") {
         return [];
@@ -125,10 +121,10 @@ describe("HomeClient integration", () => {
 
     render(<HomeClient />);
 
-    expect(screen.getByText("No organizations yet")).toBeTruthy();
+    expect(screen.getByText("No programs yet")).toBeTruthy();
     expect(
       screen.getByText(
-        "You'll see your organizations here once you're added to one",
+        "You'll see your programs here once you're added to one",
       ),
     ).toBeTruthy();
   });
@@ -144,7 +140,7 @@ describe("HomeClient integration", () => {
 
     render(<HomeClient />);
 
-    expect(screen.getByText("No organizations yet")).toBeTruthy();
+    expect(screen.getByText("No programs yet")).toBeTruthy();
     expect(
       screen.getByText("Accept an invitation below to get started"),
     ).toBeTruthy();

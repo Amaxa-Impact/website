@@ -252,7 +252,7 @@ export function TimeSlotForm({
                     value={field.state.value}
                   />
                   <FieldDescription>
-                    Optionally assign a site admin to conduct this interview.
+                    Optionally assign a super admin to conduct this interview.
                   </FieldDescription>
                 </Field>
               )}

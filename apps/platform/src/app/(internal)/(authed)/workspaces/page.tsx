@@ -8,7 +8,7 @@ import { WorkspacesPageClient } from "./client";
 
 export const metadata: Metadata = {
   title: "Organizations",
-  description: "Manage workspaces on the Amaxa Platform",
+  description: "Manage organizations on the Amaxa Platform",
 };
 
 export default async function WorkspacesPage() {

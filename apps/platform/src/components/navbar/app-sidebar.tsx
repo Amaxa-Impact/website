@@ -47,7 +47,7 @@ export function AppSidebar() {
               <Link className="flex items-center gap-2" href="/">
                 <SidebarMenuButton isActive={pathname === "/"} tooltip="Home">
                   <ShieldCheck />
-                  <span>Your organizations</span>
+                  <span>Your programs</span>
                 </SidebarMenuButton>
               </Link>
             </SidebarMenuItem>
@@ -56,7 +56,7 @@ export function AppSidebar() {
 
         {isSiteAdmin && (
           <SidebarGroup>
-            <SidebarGroupLabel>Admin</SidebarGroupLabel>
+            <SidebarGroupLabel>Super admin</SidebarGroupLabel>
             <SidebarMenu>
               <SidebarMenuItem>
                 <Link className="flex items-center gap-2" href="/workspaces">

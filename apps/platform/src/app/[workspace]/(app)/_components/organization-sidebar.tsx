@@ -6,6 +6,7 @@ import { NavUser } from "@/components/dashboard/sidebar/nav-user";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
 import {
+  ArrowLeft,
   FolderKanban,
   Home,
   LayoutTemplate,
@@ -54,15 +55,13 @@ export function OrganizationSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link className="flex items-center gap-2" href="/">
-              <SidebarMenuButton tooltip="All workspaces">
-                <Home />
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{workspace.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    All workspaces
-                  </span>
-                </div>
+            <Link
+              aria-label="Back to your programs"
+              className="flex items-center gap-2"
+              href="/"
+            >
+              <SidebarMenuButton tooltip="Back to your programs">
+                <ArrowLeft />
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>
@@ -71,7 +70,7 @@ export function OrganizationSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Organization</SidebarGroupLabel>
+          <SidebarGroupLabel>Program</SidebarGroupLabel>
           <SidebarMenu>
             <SidebarMenuItem>
               <Link className="flex items-center gap-2" href={baseUrl}>
@@ -101,7 +100,7 @@ export function OrganizationSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton disabled>
                   <FolderKanban />
-                  <span className="text-muted-foreground">No projects</span>
+                  <span className="text-muted-foreground">No teams</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ) : (
@@ -129,15 +128,15 @@ export function OrganizationSidebar() {
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>Admin</SidebarGroupLabel>
+              <SidebarGroupLabel>Program admin</SidebarGroupLabel>
               <SidebarMenu>
                 <SidebarMenuItem>
                   <Link
                     className="flex items-center gap-2"
-                    href={`${adminUrl}/projects`}
+                    href={`${adminUrl}/teams`}
                   >
                     <SidebarMenuButton
-                      isActive={pathname.startsWith(`${adminUrl}/projects`)}
+                      isActive={pathname.startsWith(`${adminUrl}/teams`)}
                       tooltip="Teams"
                     >
                       <FolderKanban />
@@ -152,10 +151,10 @@ export function OrganizationSidebar() {
                   >
                     <SidebarMenuButton
                       isActive={pathname.startsWith(`${adminUrl}/users`)}
-                      tooltip="Team"
+                      tooltip="People"
                     >
                       <Users />
-                      <span>Team</span>
+                      <span>People</span>
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
@@ -196,13 +195,13 @@ export function OrganizationSidebar() {
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>Admin</SidebarGroupLabel>
+              <SidebarGroupLabel>Super admin</SidebarGroupLabel>
               <SidebarMenu>
                 <SidebarMenuItem>
                   <Link className="flex items-center gap-2" href="/workspaces">
                     <SidebarMenuButton
                       isActive={pathname.startsWith("/workspaces")}
-                      tooltip="All workspaces"
+                      tooltip="All organizations"
                     >
                       <ShieldCheck />
                       <span>All organizations</span>

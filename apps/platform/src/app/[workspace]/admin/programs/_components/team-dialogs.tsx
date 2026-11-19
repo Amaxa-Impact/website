@@ -34,7 +34,8 @@ import { movablePrograms } from "~/lib/programs";
 
 interface CreateTeamDialogProps {
   workspaceSlug: string;
-  programId: Id<"programs">;
+  /** Leave out to use the default program (the Teams page does). */
+  programId?: Id<"programs">;
   /** The program's default template, chosen first when it has one. */
   defaultTemplateId?: Id<"projectTemplates">;
   open: boolean;

@@ -157,18 +157,42 @@ export const listTeams = query({
       .collect();
 
     return await Promise.all(
-      projects.map(async (project) => {
-        const { people, staffing } = await loadStaffing(ctx, project._id);
-        return {
-          projectId: project._id,
-          name: project.name,
-          description: project.description,
-          coachCount: staffing.coachCount,
-          memberCount: staffing.memberCount,
-          staffing: missingStaff(staffing),
-          people,
-        };
-      }),
+      projects.map((project) => summarizeTeam(ctx, project)),
+    );
+  },
+});
+
+async function summarizeTeam(
+  ctx: QueryCtx | MutationCtx,
+  project: Doc<"projects">,
+) {
+  const { people, staffing } = await loadStaffing(ctx, project._id);
+  return {
+    projectId: project._id,
+    name: project.name,
+    description: project.description,
+    coachCount: staffing.coachCount,
+    memberCount: staffing.memberCount,
+    staffing: missingStaff(staffing),
+    people,
+  };
+}
+
+/**
+ * Every team the admin's program holds, with the people on each, whichever
+ * inner program row it sits in. This is the Teams page.
+ */
+export const listAllTeams = workspaceQuery({
+  args: { workspaceSlug: v.string() },
+  role: "admin",
+  returns: v.array(teamSummaryValidator),
+  handler: async (ctx) => {
+    const projects = await ctx.db
+      .query("projects")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", ctx.workspaceId))
+      .collect();
+    return await Promise.all(
+      projects.map((project) => summarizeTeam(ctx, project)),
     );
   },
 });

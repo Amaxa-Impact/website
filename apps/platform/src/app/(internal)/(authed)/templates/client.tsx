@@ -30,7 +30,7 @@ export function TemplatesPageClient({
         <div>
           <h1 className="text-xl font-bold">Global Templates</h1>
           <p className="text-muted-foreground text-sm">
-            Templates available across all workspaces.
+            Templates available across all organizations.
           </p>
         </div>
         <CreateTemplateDialog />

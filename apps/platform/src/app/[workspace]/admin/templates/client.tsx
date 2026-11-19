@@ -46,7 +46,7 @@ export function WorkspaceTemplatesClient({
         templateId,
         workspaceSlug,
       });
-      toast.success("Template copied to workspace");
+      toast.success("Template copied to program");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to copy template",
@@ -61,12 +61,12 @@ export function WorkspaceTemplatesClient({
   return (
     <AdminContainer
       title="Templates"
-      description={`Project templates for ${workspace.name}`}
+      description={`Templates for ${workspace.name}`}
       actions={<CreateTemplateDialog workspaceSlug={workspaceSlug} />}
     >
       <Card>
         <CardHeader>
-          <CardTitle>Organization templates</CardTitle>
+          <CardTitle>Program templates</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -84,7 +84,7 @@ export function WorkspaceTemplatesClient({
                     className="text-muted-foreground py-8 text-center"
                     colSpan={3}
                   >
-                    No workspace templates yet.
+                    No program templates yet.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -154,7 +154,7 @@ export function WorkspaceTemplatesClient({
                         size="sm"
                         variant="outline"
                       >
-                        Copy to Workspace
+                        Copy to program
                       </Button>
                     </TableCell>
                   </TableRow>

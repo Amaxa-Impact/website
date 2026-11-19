@@ -119,12 +119,12 @@ function AdminView({
 
           <div className="border-border bg-muted/30 rounded-lg border p-8 text-center">
             <p className="text-muted-foreground">
-              Manage programs and teams in the{" "}
+              Manage this program's teams and people in the{" "}
               <Link
-                href={`/${workspaceSlug}/admin/programs`}
+                href={`/${workspaceSlug}/admin/teams`}
                 className="text-primary hover:underline"
               >
-                Admin Dashboard
+                Program admin
               </Link>
             </p>
           </div>
@@ -230,8 +230,8 @@ function EmptyTeamsState() {
       </div>
       <h3 className="mb-2 text-xl font-semibold">No teams yet</h3>
       <p className="text-muted-foreground max-w-md text-center">
-        {`You aren't on any team in this organization yet. Ask an organization
-        admin to add you to a team.`}
+        {`You aren't on any team in this program yet. Ask a program admin to
+        add you to a team.`}
       </p>
     </div>
   );

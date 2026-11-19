@@ -54,7 +54,7 @@ export function OrganizationNav() {
     if (pathname.includes("/settings")) return "settings";
     if (pathname.includes("/users")) return "users";
     if (pathname.includes("/templates")) return "templates";
-    return "programs";
+    return "teams";
   }, [pathname]);
 
   const baseUrl = `/${workspace.slug}/admin`;
@@ -84,11 +84,11 @@ export function OrganizationNav() {
 
         <div className="-mb-px flex shrink-0">
           <NavTab
-            href={`${baseUrl}/programs`}
-            isActive={activeTab === "programs"}
+            href={`${baseUrl}/teams`}
+            isActive={activeTab === "teams"}
             icon={<IconFolder className="size-4" />}
           >
-            <span className="hidden sm:inline">Programs</span>
+            <span className="hidden sm:inline">Teams</span>
           </NavTab>
           <NavTab
             href={`${baseUrl}/templates`}
@@ -102,7 +102,7 @@ export function OrganizationNav() {
             isActive={activeTab === "users"}
             icon={<IconUsers className="size-4" />}
           >
-            <span className="hidden sm:inline">Users</span>
+            <span className="hidden sm:inline">People</span>
           </NavTab>
           <NavTab
             href={`${baseUrl}/settings`}

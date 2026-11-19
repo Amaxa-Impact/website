@@ -12,7 +12,7 @@ import { InviteAcceptClient } from "./client";
 
 export const metadata: Metadata = {
   title: "Accept Invitation",
-  description: "Accept your workspace invitation",
+  description: "Accept your organization invitation",
 };
 
 function withRedirectUri(authUrl: string, redirectUri: string): string {
@@ -51,7 +51,7 @@ export default async function InvitePage({
           <div className="mx-auto max-w-md text-center">
             <h1 className="mb-4 text-2xl font-bold">Invitation Expired</h1>
             <p className="text-muted-foreground">
-              This invitation has expired. Please ask the workspace admin to
+              This invitation has expired. Please ask the organization admin to
               send a new invitation.
             </p>
           </div>

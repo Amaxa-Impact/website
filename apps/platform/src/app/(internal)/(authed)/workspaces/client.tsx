@@ -49,7 +49,7 @@ export function WorkspacesPageClient({
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger render={<Button size="sm" />}>
             <Plus className="mr-2 h-4 w-4" />
-            Create Workspace
+            Create organization
           </DialogTrigger>
           <DialogContent>
             <CreateWorkspaceDialog onSuccess={() => setIsDialogOpen(false)} />
@@ -64,14 +64,16 @@ export function WorkspacesPageClient({
               <div className="bg-muted/50 ring-border mb-6 flex h-16 w-16 items-center justify-center rounded-2xl ring-1">
                 <IconBuilding className="text-muted-foreground h-8 w-8" />
               </div>
-              <h3 className="mb-2 text-lg font-semibold">No workspaces yet</h3>
+              <h3 className="mb-2 text-lg font-semibold">
+                No organizations yet
+              </h3>
               <p className="text-muted-foreground mb-6 max-w-sm">
-                Create your first workspace to start organizing teams and
-                projects.
+                Create your first organization to start organizing programs and
+                teams.
               </p>
               <Button size="sm" onClick={() => setIsDialogOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />
-                Create Workspace
+                Create organization
               </Button>
             </CardContent>
           </Card>
@@ -160,7 +162,9 @@ function CreateWorkspaceDialog({ onSuccess }: { onSuccess: () => void }) {
         onSuccess();
       } catch (error) {
         toast.error(
-          error instanceof Error ? error.message : "Failed to create workspace",
+          error instanceof Error
+            ? error.message
+            : "Failed to create organization",
         );
       }
     },
@@ -182,7 +186,7 @@ function CreateWorkspaceDialog({ onSuccess }: { onSuccess: () => void }) {
       <DialogHeader>
         <DialogTitle>Create organization</DialogTitle>
         <DialogDescription>
-          Create a new workspace to organize teams and projects.
+          Create a new organization to run programs and teams.
         </DialogDescription>
       </DialogHeader>
 

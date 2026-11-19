@@ -25,10 +25,10 @@ interface WorkspaceNavLink {
 
 const getAdminLinks = (workspaceSlug: string): WorkspaceNavLink[] => [
   {
-    href: `/${workspaceSlug}/admin/programs`,
-    label: "Programs",
+    href: `/${workspaceSlug}/admin/teams`,
+    label: "Teams",
   },
-  { href: `/${workspaceSlug}/admin/users`, label: "Manage Users" },
+  { href: `/${workspaceSlug}/admin/users`, label: "Manage people" },
 ];
 
 export const OrganizationNavbar = memo(function OrganizationNavbar() {
