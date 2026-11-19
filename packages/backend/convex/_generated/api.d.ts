@@ -13,6 +13,7 @@ import type * as applicationFormSections from "../applicationFormSections.js";
 import type * as applicationForms from "../applicationForms.js";
 import type * as applicationResponses from "../applicationResponses.js";
 import type * as auth from "../auth.js";
+import type * as consolidation from "../consolidation.js";
 import type * as crons from "../crons.js";
 import type * as custom from "../custom.js";
 import type * as dashboard from "../dashboard.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   applicationForms: typeof applicationForms;
   applicationResponses: typeof applicationResponses;
   auth: typeof auth;
+  consolidation: typeof consolidation;
   crons: typeof crons;
   custom: typeof custom;
   dashboard: typeof dashboard;

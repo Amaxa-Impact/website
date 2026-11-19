@@ -123,11 +123,15 @@ export default defineSchema({
     ),
     // Set on the program created for projects that existed before programs.
     isDefault: v.optional(v.boolean()),
+    // The slug this program had when it was its own top-level record, so the
+    // old address can redirect to it.
+    legacySlug: v.optional(v.string()),
     createdBy: v.string(),
     createdAt: v.number(),
   })
     .index("by_workspaceId", ["workspaceId"])
-    .index("by_workspaceId_and_status", ["workspaceId", "status"]),
+    .index("by_workspaceId_and_status", ["workspaceId", "status"])
+    .index("by_legacySlug", ["legacySlug"]),
 
   workstreams: defineTable({
     projectId: v.id("projects"),
