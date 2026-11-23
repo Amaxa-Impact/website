@@ -34,6 +34,20 @@ vi.mock("@amaxa/backend/_generated/api", () => ({
         deleteModule: "hub.deleteModule",
         generateUploadUrl: "hub.generateUploadUrl",
       },
+      policies: {
+        listPolicies: "policies.listPolicies",
+        savePolicy: "policies.savePolicy",
+        deletePolicy: "policies.deletePolicy",
+      },
+      trainingAdmin: {
+        submissions: "admin.submissions",
+        reviewSubmission: "admin.reviewSubmission",
+        attendanceSheet: "admin.attendanceSheet",
+        markAttendance: "admin.markAttendance",
+        insights: "admin.insights",
+        readiness: "admin.readiness",
+        setMilestone: "admin.setMilestone",
+      },
     },
   },
 }));
@@ -91,7 +105,7 @@ describe("Training Hub", () => {
   it("says when there are no modules yet", () => {
     queries.set("hub.listModules", []);
     render(<TrainingHub programId={programId} />);
-    expect(screen.getByText("No modules yet.")).toBeTruthy();
+    expect(screen.getByText("No sessions yet.")).toBeTruthy();
   });
 
   it("lists each module with who it is for, and marks retired ones", () => {
@@ -198,12 +212,12 @@ describe("Training Hub", () => {
   it("saves a new module to the program", async () => {
     render(<TrainingHub programId={programId} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
-    expect(screen.getByText("New module")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add session" }));
+    expect(screen.getByText("New session")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: "Mentoring basics" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save session" }));
 
     await waitFor(() =>
       expect(called("hub.saveModule")).toHaveBeenCalledWith(
@@ -220,7 +234,7 @@ describe("Training Hub", () => {
     render(<TrainingHub programId={programId} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Safety" }));
-    expect(screen.getByText("Edit module")).toBeTruthy();
+    expect(screen.getByText("Edit session")).toBeTruthy();
     // The second module's own values, not the first's.
     expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
       "Safety",
@@ -232,7 +246,7 @@ describe("Training Hub", () => {
     fireEvent.click(screen.getByRole("button", { name: "Welcome" }));
 
     // The form is open for Welcome, so Welcome's row is gone from the list...
-    expect(screen.getByText("Edit module")).toBeTruthy();
+    expect(screen.getByText("Edit session")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Welcome" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Move Welcome up" }),
@@ -247,16 +261,16 @@ describe("Training Hub", () => {
     fireEvent.click(screen.getByRole("button", { name: "Welcome" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByText("Edit module")).toBeNull();
+    expect(screen.queryByText("Edit session")).toBeNull();
     expect(screen.getByRole("button", { name: "Welcome" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(2);
   });
 
   it("keeps every module listed while adding a new one", () => {
     render(<TrainingHub programId={programId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add session" }));
 
-    expect(screen.getByText("New module")).toBeTruthy();
+    expect(screen.getByText("New session")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Welcome" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Safety" })).toBeTruthy();
   });
@@ -273,14 +287,14 @@ describe("Training Hub", () => {
     const [firstEdit] = screen.getAllByRole("button", { name: "Edit" });
     if (!firstEdit) throw new Error("no Edit button");
     fireEvent.click(firstEdit);
-    expect(screen.getByText("Edit module")).toBeTruthy();
+    expect(screen.getByText("Edit session")).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
       "Welcome",
     );
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: "Welcome, edited" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save session" }));
 
     await waitFor(() =>
       expect(called("hub.saveModule")).toHaveBeenCalledWith(
@@ -299,11 +313,11 @@ describe("Training Hub", () => {
       vi.fn().mockRejectedValue(new Error("Question 1 needs some text")),
     );
     render(<TrainingHub programId={programId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add session" }));
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: "X" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save module" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save session" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { createContext, Fragment, useContext, useState } from "react";
 import { localIsoDate } from "@/lib/chain-view";
+import { parseBlocks, parseInline } from "@/lib/rich-text";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 
@@ -176,29 +177,101 @@ export function Choice({
   );
 }
 
-const URL_PATTERN = /(https?:\/\/[^\s<>]+)/g;
+function Inline({ text }: { text: string }) {
+  return (
+    <>
+      {parseInline(text).map((part, index) => {
+        switch (part.type) {
+          case "bold":
+            return <strong key={index}>{part.text}</strong>;
+          case "link":
+            return (
+              <a
+                className="text-primary underline"
+                href={part.href}
+                key={index}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {part.text}
+              </a>
+            );
+          case "text":
+            return <Fragment key={index}>{part.text}</Fragment>;
+        }
+      })}
+    </>
+  );
+}
 
-/** Plain guide text: keeps line breaks and makes web addresses clickable. */
+/**
+ * Guide and training text: plain text, plus headings, bullets, numbered lists,
+ * checklists, **bold** and links (see lib/rich-text). Web addresses are always
+ * clickable.
+ */
 export function RichText({ text }: { text: string }) {
   return (
-    <p className="text-sm break-words whitespace-pre-wrap">
-      {text.split(URL_PATTERN).map((part, index) =>
-        // split with a capture group puts the matches at odd positions.
-        index % 2 === 1 ? (
-          <a
-            className="text-primary underline"
-            href={part}
-            key={index}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            {part}
-          </a>
-        ) : (
-          <Fragment key={index}>{part}</Fragment>
-        ),
-      )}
-    </p>
+    <div className="space-y-3 text-sm break-words">
+      {parseBlocks(text).map((block, index) => {
+        switch (block.type) {
+          case "heading":
+            return block.level === 1 ? (
+              <h3 className="mt-2 text-base font-semibold" key={index}>
+                <Inline text={block.text} />
+              </h3>
+            ) : (
+              <h4 className="mt-1 font-semibold" key={index}>
+                <Inline text={block.text} />
+              </h4>
+            );
+          case "list": {
+            const List = block.ordered ? "ol" : "ul";
+            return (
+              <List
+                className={`ml-5 space-y-1 ${block.ordered ? "list-decimal" : "list-disc"}`}
+                key={index}
+              >
+                {block.items.map((item, i) => (
+                  <li key={i}>
+                    <Inline text={item} />
+                  </li>
+                ))}
+              </List>
+            );
+          }
+          case "checklist":
+            return (
+              <ul className="space-y-1" key={index}>
+                {block.items.map((item, i) => (
+                  <li className="flex items-start gap-2" key={i}>
+                    <span
+                      aria-label={item.checked ? "Done" : "To do"}
+                      className="mt-0.5"
+                      role="img"
+                    >
+                      {item.checked ? "☑" : "☐"}
+                    </span>
+                    <span>
+                      <Inline text={item.text} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            );
+          case "paragraph":
+            return (
+              <p key={index}>
+                {block.lines.map((line, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <br />}
+                    <Inline text={line} />
+                  </Fragment>
+                ))}
+              </p>
+            );
+        }
+      })}
+    </div>
   );
 }
 
