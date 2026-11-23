@@ -18,6 +18,7 @@ import { Badge } from "@amaxa/ui/badge";
 import { Button } from "@amaxa/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@amaxa/ui/card";
 import { Checkbox } from "@amaxa/ui/checkbox";
+import { confirmDialog } from "@amaxa/ui/confirm-dialog";
 import { Input } from "@amaxa/ui/input";
 import { Label } from "@amaxa/ui/label";
 import { Skeleton } from "@amaxa/ui/skeleton";
@@ -286,7 +287,7 @@ export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
     programId,
   });
   const reorder = useMutation(api.mentorPortal.trainingHub.reorderModules);
-  const setRetired = useMutation(api.mentorPortal.trainingHub.setModuleRetired);
+  const deleteModule = useMutation(api.mentorPortal.trainingHub.deleteModule);
   const [editing, setEditing] = useState<
     Id<"mentorOnboardingModules"> | "new" | null
   >(null);
@@ -303,6 +304,19 @@ export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
     ids.splice(index + delta, 0, id);
     void notify(reorder({ programId, moduleIds: ids }));
   };
+
+  const confirmDelete = (moduleId: Id<"mentorOnboardingModules">) =>
+    confirmDialog({
+      title: "Delete session",
+      description:
+        "Are you sure you want to delete this session? This cannot be reversed.",
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      variant: "destructive",
+      onConfirm: async () => {
+        await notify(deleteModule({ programId, moduleId }), "Session deleted");
+      },
+    });
 
   return (
     <>
@@ -379,20 +393,12 @@ export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
                   Edit
                 </Button>
                 <Button
-                  onClick={() =>
-                    void notify(
-                      setRetired({
-                        programId,
-                        moduleId: m._id,
-                        retired: !m.retiredAt,
-                      }),
-                    )
-                  }
+                  onClick={() => confirmDelete(m._id)}
                   size="sm"
                   type="button"
                   variant="ghost"
                 >
-                  {m.retiredAt ? "Restore" : "Delete"}
+                  Delete
                 </Button>
               </li>
             ),

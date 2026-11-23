@@ -371,8 +371,7 @@ describe("onboarding", () => {
   });
 
   it("tracks progress for the admin, and retiring keeps history", async () => {
-    const { lead, orgAdmin, programId, projectId, addMentor, save } =
-      await modulesSetup();
+    const { t, lead, projectId, addMentor, save } = await modulesSetup();
     const m1 = await save("One", ["soft_skills"]);
     await save("Two", ["soft_skills"]);
     const maya = await addMentor("maya", "soft_skills");
@@ -395,11 +394,8 @@ describe("onboarding", () => {
       done: 0,
     });
 
-    await orgAdmin.mutation(P.trainingHub.setModuleRetired, {
-      programId,
-      moduleId: m1,
-      retired: true,
-    });
+    // Retired modules (from before Delete) stay only for those who finished them.
+    await t.run((ctx) => ctx.db.patch(m1, { retiredAt: Date.now() }));
     const names = async (u: typeof maya) =>
       (await u.api.query(P.onboarding.myChecklist, { projectId })).modules.map(
         (m) => m.title,

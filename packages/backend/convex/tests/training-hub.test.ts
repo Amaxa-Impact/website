@@ -120,7 +120,7 @@ afterEach(() => vi.useRealTimers());
 const titles = (rows: { title: string }[]) => rows.map((r) => r.title);
 
 describe("the Training Hub library", () => {
-  it("is edited by an organization admin: create, edit, reorder, retire", async () => {
+  it("is edited by an organization admin: create, edit, reorder", async () => {
     const env = await setup();
     const a = await env.saveModule(env.programA, "First");
     const b = await env.saveModule(env.programA, "Second");
@@ -143,19 +143,11 @@ describe("the Training Hub library", () => {
       programId: env.programA,
       moduleIds: [b, a],
     });
-    await env.orgAdmin.mutation(P.trainingHub.setModuleRetired, {
-      programId: env.programA,
-      moduleId: b,
-      retired: true,
-    });
 
     const list = await env.orgAdmin.query(P.trainingHub.listModules, {
       programId: env.programA,
     });
-    expect(list.map((m) => [m.title, m.retiredAt !== undefined])).toEqual([
-      ["Second", true],
-      ["First (edited)", false],
-    ]);
+    expect(titles(list)).toEqual(["Second", "First (edited)"]);
     // Reordering numbers the modules 1, 2, ... in the new order.
     expect(list.map((m) => m.order)).toEqual([1, 2]);
   });
@@ -209,10 +201,9 @@ describe("the Training Hub library", () => {
         }),
       ).rejects.toThrow();
       await expect(
-        who.mutation(P.trainingHub.setModuleRetired, {
+        who.mutation(P.trainingHub.deleteModule, {
           programId: env.programA,
           moduleId: id,
-          retired: true,
         }),
       ).rejects.toThrow();
       await expect(
@@ -236,10 +227,9 @@ describe("the Training Hub library", () => {
       }),
     ).rejects.toThrow(/not found/i);
     await expect(
-      env.orgAdmin.mutation(P.trainingHub.setModuleRetired, {
+      env.orgAdmin.mutation(P.trainingHub.deleteModule, {
         programId: env.programA,
         moduleId: inB,
-        retired: true,
       }),
     ).rejects.toThrow(/not found/i);
     await expect(
@@ -268,6 +258,133 @@ describe("the Training Hub library", () => {
         programId: env.programA,
       }),
     ).resolves.toEqual(expect.any(String));
+  });
+});
+
+describe("deleting a module", () => {
+  const remove = (
+    env: Env,
+    programId: Id<"programs">,
+    moduleId: Id<"mentorOnboardingModules">,
+    who = env.orgAdmin,
+  ) => who.mutation(P.trainingHub.deleteModule, { programId, moduleId });
+  const ids = (env: Env, programId: Id<"programs">) =>
+    env.orgAdmin
+      .query(P.trainingHub.listModules, { programId })
+      .then((rows) => titles(rows));
+
+  it("removes the module for good", async () => {
+    const env = await setup();
+    const a = await env.saveModule(env.programA, "Keep");
+    const b = await env.saveModule(env.programA, "Delete me");
+    await remove(env, env.programA, b);
+
+    expect(await ids(env, env.programA)).toEqual(["Keep"]);
+    expect(await env.t.run((ctx) => ctx.db.get(b))).toBeNull();
+    expect(await env.t.run((ctx) => ctx.db.get(a))).not.toBeNull();
+  });
+
+  it("cannot be done twice", async () => {
+    const env = await setup();
+    const id = await env.saveModule(env.programA, "Once");
+    await remove(env, env.programA, id);
+    await expect(remove(env, env.programA, id)).rejects.toThrow(/not found/i);
+  });
+
+  it("takes mentors' completions of it with it, in every team of the program, and no others", async () => {
+    const env = await setup();
+    const gone = await env.saveModule(env.programA, "Gone");
+    const kept = await env.saveModule(env.programA, "Kept");
+    const maya = await env.addMentor("maya", env.t1);
+    const tomas = await env.addMentor("tomas", env.t2);
+    for (const [mentor, projectId] of [
+      [maya, env.t1],
+      [tomas, env.t2],
+    ] as const) {
+      for (const moduleId of [gone, kept]) {
+        await mentor.api.mutation(P.onboarding.markComplete, {
+          projectId,
+          moduleId,
+        });
+      }
+    }
+
+    await remove(env, env.programA, gone);
+
+    const completions = await env.t.run((ctx) =>
+      ctx.db.query("mentorOnboardingCompletions").collect(),
+    );
+    expect(completions.map((c) => c.moduleId)).toEqual([kept, kept]);
+    // Mentors see the library without it, and keep credit for the others.
+    for (const [mentor, projectId] of [
+      [maya, env.t1],
+      [tomas, env.t2],
+    ] as const) {
+      const checklist = await mentor.api.query(P.onboarding.myChecklist, {
+        projectId,
+      });
+      expect(titles(checklist.modules)).toEqual(["Kept"]);
+      expect(checklist).toMatchObject({ done: 1, total: 1 });
+    }
+  });
+
+  it("removes the module's attached file from storage", async () => {
+    const env = await setup();
+    const fileStorageId = await env.t.run((ctx) =>
+      ctx.storage.store(new Blob(["handout"])),
+    );
+    const fileExists = () =>
+      env.t.run(async (ctx) => (await ctx.storage.get(fileStorageId)) !== null);
+    const id = await env.saveModule(env.programA, "With a file", {
+      fileStorageId,
+      fileName: "handout.txt",
+    });
+    expect(await fileExists()).toBe(true);
+
+    await remove(env, env.programA, id);
+
+    expect(await fileExists()).toBe(false);
+  });
+
+  it("leaves the other modules' order alone, and new ones still go last", async () => {
+    const env = await setup();
+    await env.saveModule(env.programA, "One");
+    const two = await env.saveModule(env.programA, "Two");
+    await env.saveModule(env.programA, "Three");
+    await remove(env, env.programA, two);
+    await env.saveModule(env.programA, "Four");
+
+    const list = await env.orgAdmin.query(P.trainingHub.listModules, {
+      programId: env.programA,
+    });
+    expect(titles(list)).toEqual(["One", "Three", "Four"]);
+    expect(new Set(list.map((m) => m.order)).size).toBe(3);
+  });
+
+  it("can remove an old retired module", async () => {
+    const env = await setup();
+    const id = await env.saveModule(env.programA, "Old");
+    await env.t.run((ctx) => ctx.db.patch(id, { retiredAt: Date.now() }));
+    await remove(env, env.programA, id);
+    expect(await ids(env, env.programA)).toEqual([]);
+  });
+
+  it("never touches another program's modules or their completions", async () => {
+    const env = await setup();
+    const inA = await env.saveModule(env.programA, "In A");
+    const inB = await env.saveModule(env.programB, "In B");
+    const ben = await env.addMentor("ben", env.t3);
+    await ben.api.mutation(P.onboarding.markComplete, {
+      projectId: env.t3,
+      moduleId: inB,
+    });
+    await remove(env, env.programA, inA);
+
+    expect(await ids(env, env.programB)).toEqual(["In B"]);
+    const completions = await env.t.run((ctx) =>
+      ctx.db.query("mentorOnboardingCompletions").collect(),
+    );
+    expect(completions).toHaveLength(1);
   });
 });
 

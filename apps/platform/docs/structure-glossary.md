@@ -201,6 +201,9 @@ program shares them.
   (Onboarding), and their progress stays per mentor. The team's mentor portal no
   longer has a Training tab; the old `/team/{id}/mentor-portal/admin/onboarding`
   address redirects to the Training Hub.
+- **Delete is permanent.** Deleting a module (after a confirmation: "Are you sure
+  you want to delete this session? This cannot be reversed.") removes it, every
+  mentor's completion of it and its attached file. There is no retire or undo.
 - Only organization admins (and super admins) edit the library. Team coaches
   manage their mentors, assignments and sessions but not the shared training.
 - `mentorOnboardingModules.programId` holds the owner. A team that has no program

@@ -90,19 +90,31 @@ export const reorderModules = mutation({
   },
 });
 
-export const setModuleRetired = mutation({
+/**
+ * Deletes a module for good: the module, every mentor's completion of it (in
+ * every team of the program) and its attached file. There is no undo.
+ */
+export const deleteModule = mutation({
   args: {
     programId: v.id("programs"),
     moduleId: v.id("mentorOnboardingModules"),
-    retired: v.boolean(),
   },
   returns: v.null(),
-  handler: async (ctx, { programId, moduleId, retired }) => {
+  handler: async (ctx, { programId, moduleId }) => {
     await requireLibraryAdmin(ctx, programId);
-    inProgram(await ctx.db.get(moduleId), programId);
-    await ctx.db.patch(moduleId, {
-      retiredAt: retired ? Date.now() : undefined,
-    });
+    const mod = inProgram(await ctx.db.get(moduleId), programId);
+
+    const completions = await ctx.db
+      .query("mentorOnboardingCompletions")
+      .withIndex("by_module", (q) => q.eq("moduleId", moduleId))
+      .collect();
+    for (const completion of completions) {
+      await ctx.db.delete(completion._id);
+    }
+    if (mod.fileStorageId) {
+      await ctx.storage.delete(mod.fileStorageId);
+    }
+    await ctx.db.delete(moduleId);
     return null;
   },
 });

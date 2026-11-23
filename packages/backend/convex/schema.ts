@@ -558,7 +558,8 @@ export default defineSchema({
   })
     .index("by_project", ["projectId"])
     .index("by_mentor", ["mentorId"])
-    .index("by_mentor_and_module", ["mentorId", "moduleId"]),
+    .index("by_mentor_and_module", ["mentorId", "moduleId"])
+    .index("by_module", ["moduleId"]),
 
   mentorGuides: defineTable({
     projectId: v.id("projects"),

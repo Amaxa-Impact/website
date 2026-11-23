@@ -6,10 +6,11 @@ import type { Id } from "@amaxa/backend/_generated/dataModel";
 
 import { TrainingHub } from "./training-hub";
 
-const { queries, mutations, toast } = vi.hoisted(() => ({
+const { queries, mutations, toast, confirmDialog } = vi.hoisted(() => ({
   queries: new Map<string, unknown>(),
   mutations: new Map<string, Mock>(),
   toast: { success: vi.fn(), error: vi.fn() },
+  confirmDialog: vi.fn(),
 }));
 
 vi.mock("convex/react", () => ({
@@ -30,13 +31,14 @@ vi.mock("@amaxa/backend/_generated/api", () => ({
         listModules: "hub.listModules",
         saveModule: "hub.saveModule",
         reorderModules: "hub.reorderModules",
-        setModuleRetired: "hub.setModuleRetired",
+        deleteModule: "hub.deleteModule",
         generateUploadUrl: "hub.generateUploadUrl",
       },
     },
   },
 }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@amaxa/ui/confirm-dialog", () => ({ confirmDialog }));
 
 const programId = "p1" as Id<"programs">;
 const module_ = (
@@ -126,29 +128,71 @@ describe("Training Hub", () => {
     ).toBe(true);
   });
 
-  it("deletes and restores a module in this program", async () => {
+  it("asks before deleting, and says it cannot be undone", () => {
+    render(<TrainingHub programId={programId} />);
+    const [firstDelete] = screen.getAllByRole("button", { name: "Delete" });
+    if (!firstDelete) throw new Error("no Delete button");
+    fireEvent.click(firstDelete);
+
+    expect(confirmDialog).toHaveBeenCalledTimes(1);
+    expect(confirmDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description:
+          "Are you sure you want to delete this session? This cannot be reversed.",
+        confirmText: "Delete",
+        cancelText: "Cancel",
+        variant: "destructive",
+      }),
+    );
+    // Nothing is deleted until the person confirms.
+    expect(called("hub.deleteModule")).not.toHaveBeenCalled();
+  });
+
+  it("deletes the module for good once confirmed, in this program", async () => {
+    render(<TrainingHub programId={programId} />);
+    // Welcome is the first row, Safety the second.
+    const deletes = screen.getAllByRole("button", { name: "Delete" });
+    const second = deletes[1];
+    if (!second) throw new Error("expected two Delete buttons");
+    fireEvent.click(second);
+
+    const [{ onConfirm }] = confirmDialog.mock.calls[0] as [
+      { onConfirm: () => Promise<void> },
+    ];
+    await onConfirm();
+    expect(called("hub.deleteModule")).toHaveBeenCalledWith({
+      programId,
+      moduleId: "m2",
+    });
+  });
+
+  it("reports a delete that is refused", async () => {
+    mutations.set(
+      "hub.deleteModule",
+      vi.fn().mockRejectedValue(new Error("Module not found")),
+    );
+    render(<TrainingHub programId={programId} />);
+    const [firstDelete] = screen.getAllByRole("button", { name: "Delete" });
+    if (!firstDelete) throw new Error("no Delete button");
+    fireEvent.click(firstDelete);
+    const [{ onConfirm }] = confirmDialog.mock.calls[0] as [
+      { onConfirm: () => Promise<void> },
+    ];
+    await onConfirm();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("no longer has Retire or Restore: Delete is the only way to remove a module", () => {
     queries.set("hub.listModules", [
       module_("m1", "Welcome"),
       module_("m2", "Old one", { retiredAt: 5 }),
     ]);
     render(<TrainingHub programId={programId} />);
 
-    // The button is called Delete (not Retire); a deleted module can be restored.
     expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
-    await waitFor(() => {
-      expect(called("hub.setModuleRetired")).toHaveBeenCalledWith({
-        programId,
-        moduleId: "m1",
-        retired: true,
-      });
-      expect(called("hub.setModuleRetired")).toHaveBeenCalledWith({
-        programId,
-        moduleId: "m2",
-        retired: false,
-      });
-    });
+    expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+    // An old retired module can still be deleted.
+    expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(2);
   });
 
   it("saves a new module to the program", async () => {
