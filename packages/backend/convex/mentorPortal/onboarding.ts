@@ -230,6 +230,7 @@ export const myChecklist = mentorQuery({
         locked: v.locked,
         blockedBy: v.blockedBy,
         startsAt: v.module.live?.startsAt ?? null,
+        joinUrl: v.module.live?.joinUrl ?? null,
         missing: v.missing,
         homework: v.state.submission?.status ?? null,
       })),

@@ -15,7 +15,7 @@ import { NoAccess, PortalContext } from "./shared";
 
 const MENTOR_LINKS = [
   { label: "Home", path: "" },
-  { label: "Onboarding", path: "/onboarding" },
+  { label: "Training", path: "/onboarding" },
   { label: "Support", path: "/support" },
   { label: "Preferences", path: "/preferences" },
 ];

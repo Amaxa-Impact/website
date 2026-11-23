@@ -1,12 +1,15 @@
 "use client";
 
 import type { Preloaded } from "convex/react";
+import { useParams } from "next/navigation";
 import { useDashboardContext } from "@/components/dashboard/context";
 import { TaskStatusChart } from "@/components/dashboard/task-status-chart";
 import { TasksTable } from "@/components/dashboard/tasks-table";
-import { usePreloadedQuery } from "convex/react";
+import { TrainingHome } from "@/components/mentor-portal/mentor/training-home";
+import { usePreloadedQuery, useQuery } from "convex/react";
 
-import type { api } from "@amaxa/backend/_generated/api";
+import { api } from "@amaxa/backend/_generated/api";
+import { Skeleton } from "@amaxa/ui/skeleton";
 
 export function HomePage({
   statusCountsPrefetched,
@@ -14,8 +17,33 @@ export function HomePage({
   statusCountsPrefetched: Preloaded<typeof api.dashboard.getTaskStatusCounts>;
 }) {
   const { project } = useDashboardContext();
+  const { workspace } = useParams<{ workspace: string }>();
 
   const statusCounts = usePreloadedQuery(statusCountsPrefetched);
+  const access = useQuery(api.mentorPortal.mentors.access, {
+    projectId: project.id,
+  });
+
+  // A mentor sees no team dashboard before the program starts: Home is their
+  // training hub. Wait for the answer rather than flashing the dashboard.
+  if (access === undefined) {
+    return (
+      <div className="flex flex-col gap-4 p-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
+  if (access?.trainingFirst) {
+    return (
+      <div className="bg-background mx-auto flex w-full max-w-4xl flex-col gap-5 p-6">
+        <TrainingHome
+          base={`/${workspace}/team/${project.id}/mentor-portal`}
+          projectId={project.id}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="bg-background flex flex-col gap-6 p-6">

@@ -69,7 +69,7 @@ describe("a team's mentor portal navigation", () => {
     ).not.toContain("/admin/onboarding");
   });
 
-  it("still gives mentors their own Onboarding, where they complete the training", () => {
+  it("still gives mentors their own Training, where they complete the training", () => {
     state.access = {
       isAdmin: false,
       mentor: { id: "m1" },
@@ -82,12 +82,12 @@ describe("a team's mentor portal navigation", () => {
       </PortalShell>,
     );
     expect(links()).toContainEqual([
-      "Onboarding",
+      "Training",
       "/amaxa/team/t1/mentor-portal/onboarding",
     ]);
   });
 
-  it("a mentor who is also an admin gets both sets, and Onboarding appears once", () => {
+  it("a mentor who is also an admin gets both sets, and Training appears once", () => {
     state.access = {
       isAdmin: true,
       mentor: { id: "m1" },
@@ -100,9 +100,11 @@ describe("a team's mentor portal navigation", () => {
       </PortalShell>,
     );
     const labels = links().map(([label]) => label);
-    expect(labels.filter((l) => l === "Onboarding")).toHaveLength(1);
+    expect(labels.filter((l) => l === "Training")).toHaveLength(1);
     expect(labels).toContain("Sessions");
-    expect(labels).not.toContain("Training");
+    // The admin side no longer has its own onboarding page: the Training Hub
+    // is on the program.
+    expect(labels).not.toContain("Onboarding");
   });
 
   it("renders the page content", () => {

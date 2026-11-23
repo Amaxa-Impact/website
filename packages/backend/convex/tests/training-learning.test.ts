@@ -51,7 +51,10 @@ describe("the checklist", () => {
     await env.saveModule(env.programA, "Extra", { required: false });
     await env.saveModule(env.programA, "Meeting", {
       kind: "live",
-      live: { startsAt: Date.UTC(2026, 10, 30, 17, 0) },
+      live: {
+        startsAt: Date.UTC(2026, 10, 30, 17, 0),
+        joinUrl: "https://zoom.us/j/55",
+      },
     });
     const maya = await env.addMentor("maya", env.t1);
     const list = await checklist(env, maya);
@@ -68,7 +71,9 @@ describe("the checklist", () => {
     expect(list.modules[2]).toMatchObject({
       kind: "live",
       startsAt: Date.UTC(2026, 10, 30, 17, 0),
+      joinUrl: "https://zoom.us/j/55",
     });
+    expect(list.modules[0]?.joinUrl).toBeNull();
     expect(list).toMatchObject({ requiredTotal: 2, requiredDone: 0 });
   });
 

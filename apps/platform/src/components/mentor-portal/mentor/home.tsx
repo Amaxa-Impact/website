@@ -90,7 +90,7 @@ function MentorHome() {
     return <Skeleton className="h-48 w-full" />;
   }
 
-  const next = checklist.modules.find((m) => !m.done);
+  const next = checklist.modules.find((m) => !m.done && !m.locked);
   const unfinished = checklist.total > 0 && next !== undefined;
   const overdue = home.sessions.filter((s) => s.overdue);
   const current = home.sessions.filter((s) => !s.overdue);

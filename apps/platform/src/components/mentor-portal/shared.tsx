@@ -279,7 +279,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div
-      aria-label="Onboarding progress"
+      aria-label="Training progress"
       aria-valuemax={total}
       aria-valuemin={0}
       aria-valuenow={done}
