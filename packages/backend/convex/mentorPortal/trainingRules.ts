@@ -277,3 +277,31 @@ export function presentationOrder(count: number, seed: string): number[] {
   }
   return shuffled;
 }
+
+/**
+ * Whether a team has built a critical chain: enough tasks, linked into a chain.
+ * Three tasks joined by at least two dependencies is the smallest real chain.
+ */
+export function chainBuilt(taskCount: number, edgeCount: number): boolean {
+  return taskCount >= 3 && edgeCount >= 2;
+}
+
+/** The chain is due this many days after the program starts (about Meeting 2). */
+export const CHAIN_DUE_AFTER_DAYS = 14;
+
+export type ReadinessState = "done" | "pending" | "behind";
+
+/** Done, or behind once the due date has passed, or still pending. */
+export function readinessState(
+  done: boolean,
+  due: string | null,
+  today: string,
+): ReadinessState {
+  if (done) return "done";
+  return due !== null && today > due ? "behind" : "pending";
+}
+
+/** Whether a log dated `date` falls in the 7 days up to and including today. */
+export function withinLastWeek(date: string, today: string): boolean {
+  return date > addDays(today, -7) && date <= today;
+}

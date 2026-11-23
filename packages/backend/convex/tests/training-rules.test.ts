@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { QuizQuestion } from "../mentorPortal/trainingRules";
 import {
   addDays,
+  chainBuilt,
   cohortStarted,
   dueDateFor,
   hasRequirements,
@@ -12,7 +13,9 @@ import {
   missingRequirements,
   presentationOrder,
   quizPassed,
+  readinessState,
   scoreQuiz,
+  withinLastWeek,
 } from "../mentorPortal/trainingRules";
 
 describe("addDays", () => {
@@ -360,5 +363,43 @@ describe("hasRequirements", () => {
     ["policies", { hasPolicies: true }],
   ])("%s counts as something to do", (_name, extra) => {
     expect(hasRequirements({ ...plain, ...extra })).toBe(true);
+  });
+});
+
+describe("chainBuilt", () => {
+  it("needs three tasks joined by at least two links", () => {
+    expect(chainBuilt(0, 0)).toBe(false);
+    expect(chainBuilt(3, 0)).toBe(false);
+    expect(chainBuilt(3, 1)).toBe(false);
+    expect(chainBuilt(2, 2)).toBe(false);
+    expect(chainBuilt(3, 2)).toBe(true);
+    expect(chainBuilt(10, 9)).toBe(true);
+  });
+});
+
+describe("readinessState", () => {
+  it("done is done, whatever the date", () => {
+    expect(readinessState(true, "2020-01-01", "2026-01-01")).toBe("done");
+  });
+
+  it("behind only after the due date, not on it", () => {
+    expect(readinessState(false, "2026-01-01", "2026-01-01")).toBe("pending");
+    expect(readinessState(false, "2026-01-01", "2026-01-02")).toBe("behind");
+  });
+
+  it("with no due date it is only ever pending", () => {
+    expect(readinessState(false, null, "2030-01-01")).toBe("pending");
+  });
+});
+
+describe("withinLastWeek", () => {
+  it("covers today and the six days before, no more", () => {
+    expect(withinLastWeek("2026-11-09", "2026-11-09")).toBe(true);
+    expect(withinLastWeek("2026-11-03", "2026-11-09")).toBe(true);
+    expect(withinLastWeek("2026-11-02", "2026-11-09")).toBe(false);
+  });
+
+  it("is not in the future", () => {
+    expect(withinLastWeek("2026-11-10", "2026-11-09")).toBe(false);
   });
 });

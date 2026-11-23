@@ -111,3 +111,11 @@ export async function setup() {
 }
 
 export type Env = Awaited<ReturnType<typeof setup>>;
+
+/** A value that must exist (for tests that look something up). */
+export function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) {
+    throw new Error("Expected a value");
+  }
+  return value;
+}

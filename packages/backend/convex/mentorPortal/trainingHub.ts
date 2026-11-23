@@ -120,6 +120,31 @@ export const deleteModule = mutation({
     for (const completion of completions) {
       await ctx.db.delete(completion._id);
     }
+    // Everything mentors did on the session goes with it.
+    const submissions = await ctx.db
+      .query("mentorOnboardingSubmissions")
+      .withIndex("by_module", (q) => q.eq("moduleId", moduleId))
+      .collect();
+    for (const submission of submissions) {
+      if (submission.storageId) {
+        await ctx.storage.delete(submission.storageId);
+      }
+      await ctx.db.delete(submission._id);
+    }
+    for (const table of [
+      "mentorQuizAttempts",
+      "mentorOnboardingSignoffs",
+      "mentorSessionAttendance",
+      "mentorTrainingFeedback",
+    ] as const) {
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_module", (q) => q.eq("moduleId", moduleId))
+        .collect();
+      for (const row of rows) {
+        await ctx.db.delete(row._id);
+      }
+    }
     if (mod.fileStorageId) {
       await ctx.storage.delete(mod.fileStorageId);
     }
