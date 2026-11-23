@@ -39,6 +39,7 @@ import type * as mentorPortal_logs from "../mentorPortal/logs.js";
 import type * as mentorPortal_mentors from "../mentorPortal/mentors.js";
 import type * as mentorPortal_onboarding from "../mentorPortal/onboarding.js";
 import type * as mentorPortal_participants from "../mentorPortal/participants.js";
+import type * as mentorPortal_policies from "../mentorPortal/policies.js";
 import type * as mentorPortal_reminders from "../mentorPortal/reminders.js";
 import type * as mentorPortal_schedule from "../mentorPortal/schedule.js";
 import type * as mentorPortal_settings from "../mentorPortal/settings.js";
@@ -109,6 +110,7 @@ declare const fullApi: ApiFromModules<{
   "mentorPortal/mentors": typeof mentorPortal_mentors;
   "mentorPortal/onboarding": typeof mentorPortal_onboarding;
   "mentorPortal/participants": typeof mentorPortal_participants;
+  "mentorPortal/policies": typeof mentorPortal_policies;
   "mentorPortal/reminders": typeof mentorPortal_reminders;
   "mentorPortal/schedule": typeof mentorPortal_schedule;
   "mentorPortal/settings": typeof mentorPortal_settings;

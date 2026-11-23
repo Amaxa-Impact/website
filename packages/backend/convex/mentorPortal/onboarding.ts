@@ -27,7 +27,12 @@ import {
   modulesForMentor,
   modulesForProject,
 } from "./trainingModules";
-import { bestResult, finalizeIfReady, trainingFor } from "./trainingProgress";
+import {
+  acknowledgedVersion,
+  bestResult,
+  finalizeIfReady,
+  mentorSessions,
+} from "./trainingProgress";
 import { presentationOrder, quizPassed, scoreQuiz } from "./trainingRules";
 import {
   assignmentValidator,
@@ -185,27 +190,12 @@ export const mentorProgress = adminQuery({
   },
 });
 
-/** The start date of the program a team belongs to, if it has one. */
-async function programStartOf(
-  ctx: Pick<QueryCtx, "db">,
-  project: Doc<"projects">,
-): Promise<string | undefined> {
-  if (project.programId === undefined) return undefined;
-  return (await ctx.db.get(project.programId))?.startDate;
-}
-
 type MentorCtx = Pick<QueryCtx, "db"> & {
   project: Doc<"projects">;
   mentor: Doc<"mentors">;
 };
 
-async function viewsFor(ctx: MentorCtx) {
-  const [modules, programStart] = await Promise.all([
-    modulesForProject(ctx, ctx.project),
-    programStartOf(ctx, ctx.project),
-  ]);
-  return await trainingFor(ctx, ctx.mentor, modules, programStart);
-}
+const viewsFor = mentorSessions;
 
 export const myChecklist = mentorQuery({
   args: {},
@@ -257,6 +247,24 @@ async function workableSession(
     );
   }
   return found;
+}
+
+async function policiesOn(ctx: MentorCtx, mod: Doc<"mentorOnboardingModules">) {
+  const rows = [];
+  for (const policyId of mod.policyIds ?? []) {
+    const policy = await ctx.db.get(policyId);
+    if (!policy || policy.retiredAt) continue;
+    const seen = await acknowledgedVersion(ctx, ctx.mentor._id, policyId);
+    rows.push({
+      id: policy._id,
+      title: policy.title,
+      body: policy.body,
+      version: policy.version,
+      changeNote: policy.changeNote ?? null,
+      acknowledged: seen !== null && seen >= policy.version,
+    });
+  }
+  return rows;
 }
 
 /** Module content for a mentor. Null when it isn't theirs to see. */
@@ -329,6 +337,7 @@ export const getModule = mentorQuery({
             submittedAt: submission.submittedAt,
           }
         : null,
+      policies: open ? await policiesOn(ctx, mod) : [],
       signOffStatement: open ? (mod.signOffStatement ?? null) : null,
       signedOff: state.signoff
         ? {

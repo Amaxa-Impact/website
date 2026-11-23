@@ -13,7 +13,7 @@ import { cleanModule, moduleFields } from "./onboarding";
  * Only organization admins (and super admins) edit the library.
  */
 
-async function requireLibraryAdmin(
+export async function requireLibraryAdmin(
   ctx: QueryCtx | MutationCtx,
   programId: Id<"programs">,
 ) {

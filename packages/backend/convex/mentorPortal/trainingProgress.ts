@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { SessionProgress, SessionRequirements } from "./trainingRules";
-import { modulesForMentor } from "./trainingModules";
+import { modulesForMentor, modulesForProject } from "./trainingModules";
 import {
   dueDateFor,
   hasRequirements,
@@ -274,4 +274,39 @@ export async function finalizeIfReady(
     ...(best ? { quizScore: best.score, quizTotal: best.total } : {}),
   });
   return true;
+}
+
+/** The start date of the program a team belongs to, if it has one. */
+async function programStartOf(
+  ctx: Ctx,
+  project: Doc<"projects">,
+): Promise<string | undefined> {
+  if (project.programId === undefined) return undefined;
+  return (await ctx.db.get(project.programId))?.startDate;
+}
+
+/** The signed-in mentor's sessions, with where each stands. */
+export async function mentorSessions(
+  ctx: Ctx & { project: Doc<"projects">; mentor: Doc<"mentors"> },
+): Promise<SessionView[]> {
+  const [modules, programStart] = await Promise.all([
+    modulesForProject(ctx, ctx.project),
+    programStartOf(ctx, ctx.project),
+  ]);
+  return await trainingFor(ctx, ctx.mentor, modules, programStart);
+}
+
+/** What a mentor has acknowledged of one policy, at which version. */
+export async function acknowledgedVersion(
+  ctx: Pick<QueryCtx, "db">,
+  mentorId: Id<"mentors">,
+  policyId: Id<"trainingPolicies">,
+): Promise<number | null> {
+  const ack = await ctx.db
+    .query("mentorPolicyAcks")
+    .withIndex("by_mentor_and_policy", (q) =>
+      q.eq("mentorId", mentorId).eq("policyId", policyId),
+    )
+    .unique();
+  return ack?.version ?? null;
 }
