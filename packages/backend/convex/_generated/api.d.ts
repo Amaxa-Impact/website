@@ -23,6 +23,7 @@ import type * as emails_MentorInviteEmail from "../emails/MentorInviteEmail.js";
 import type * as emails_MentorReminderEmail from "../emails/MentorReminderEmail.js";
 import type * as emails_RejectionEmail from "../emails/RejectionEmail.js";
 import type * as emails_SchedulingEmail from "../emails/SchedulingEmail.js";
+import type * as emails_TrainingReminderEmail from "../emails/TrainingReminderEmail.js";
 import type * as emails_WorkspaceInvitationEmail from "../emails/WorkspaceInvitationEmail.js";
 import type * as files from "../files.js";
 import type * as fs from "../fs.js";
@@ -49,6 +50,7 @@ import type * as mentorPortal_trainingFields from "../mentorPortal/trainingField
 import type * as mentorPortal_trainingHub from "../mentorPortal/trainingHub.js";
 import type * as mentorPortal_trainingModules from "../mentorPortal/trainingModules.js";
 import type * as mentorPortal_trainingProgress from "../mentorPortal/trainingProgress.js";
+import type * as mentorPortal_trainingReminders from "../mentorPortal/trainingReminders.js";
 import type * as mentorPortal_trainingRules from "../mentorPortal/trainingRules.js";
 import type * as mentorPortal_validators from "../mentorPortal/validators.js";
 import type * as migrations from "../migrations.js";
@@ -96,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   "emails/MentorReminderEmail": typeof emails_MentorReminderEmail;
   "emails/RejectionEmail": typeof emails_RejectionEmail;
   "emails/SchedulingEmail": typeof emails_SchedulingEmail;
+  "emails/TrainingReminderEmail": typeof emails_TrainingReminderEmail;
   "emails/WorkspaceInvitationEmail": typeof emails_WorkspaceInvitationEmail;
   files: typeof files;
   fs: typeof fs;
@@ -122,6 +125,7 @@ declare const fullApi: ApiFromModules<{
   "mentorPortal/trainingHub": typeof mentorPortal_trainingHub;
   "mentorPortal/trainingModules": typeof mentorPortal_trainingModules;
   "mentorPortal/trainingProgress": typeof mentorPortal_trainingProgress;
+  "mentorPortal/trainingReminders": typeof mentorPortal_trainingReminders;
   "mentorPortal/trainingRules": typeof mentorPortal_trainingRules;
   "mentorPortal/validators": typeof mentorPortal_validators;
   migrations: typeof migrations;

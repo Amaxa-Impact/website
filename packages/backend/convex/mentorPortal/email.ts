@@ -8,6 +8,7 @@ import { components } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import { MentorInviteEmail } from "../emails/MentorInviteEmail";
 import { MentorReminderEmail } from "../emails/MentorReminderEmail";
+import { TrainingReminderEmail } from "../emails/TrainingReminderEmail";
 
 const resend = new Resend(components.resend, {
   testMode: process.env.NODE_ENV !== "production",
@@ -80,6 +81,46 @@ export const sendReminder = internalAction({
       from: sender(args.orgName),
       to: args.to,
       subject: `Quick reminder: log session ${args.sessionNumber}`,
+      html,
+    });
+    return null;
+  },
+});
+
+export const sendTrainingReminder = internalAction({
+  args: {
+    to: v.string(),
+    mentorName: v.string(),
+    orgName: v.string(),
+    logoUrl: v.optional(v.string()),
+    items: v.array(
+      v.object({
+        title: v.string(),
+        kind: v.union(
+          v.literal("due_soon"),
+          v.literal("overdue"),
+          v.literal("live_soon"),
+        ),
+        when: v.string(),
+      }),
+    ),
+    trainingPath: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const html = await render(
+      TrainingReminderEmail({
+        mentorName: args.mentorName,
+        orgName: args.orgName,
+        logoUrl: args.logoUrl,
+        items: args.items,
+        trainingUrl: `${siteUrl()}${args.trainingPath}`,
+      }),
+    );
+    await resend.sendEmail(ctx, {
+      from: sender(args.orgName),
+      to: args.to,
+      subject: "A note about your training",
       html,
     });
     return null;

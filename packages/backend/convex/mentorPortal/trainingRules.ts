@@ -305,3 +305,49 @@ export function readinessState(
 export function withinLastWeek(date: string, today: string): boolean {
   return date > addDays(today, -7) && date <= today;
 }
+
+export type ReminderKind = "due_soon" | "overdue" | "live_soon";
+
+/** A due reminder goes out this many days ahead. */
+export const DUE_SOON_DAYS = 2;
+const DAY_MS = 86_400_000;
+
+export interface ReminderInput {
+  done: boolean;
+  locked: boolean;
+  required: boolean;
+  dueDate: string | null;
+  today: string;
+  /** Start of a live session, in ms. */
+  startsAt: number | null;
+  now: number;
+}
+
+/**
+ * Which reminders a session calls for right now. Each kind is sent to a mentor
+ * at most once per session (the caller remembers what it sent). A finished
+ * session never reminds; a locked one is not due yet so it only reminds once
+ * it is overdue.
+ */
+export function remindersFor(input: ReminderInput): ReminderKind[] {
+  if (input.done) return [];
+  const kinds: ReminderKind[] = [];
+  if (input.required && input.dueDate !== null) {
+    if (input.today > input.dueDate) {
+      kinds.push("overdue");
+    } else if (
+      !input.locked &&
+      input.dueDate <= addDays(input.today, DUE_SOON_DAYS)
+    ) {
+      kinds.push("due_soon");
+    }
+  }
+  if (
+    input.startsAt !== null &&
+    input.startsAt > input.now &&
+    input.startsAt - input.now <= DAY_MS
+  ) {
+    kinds.push("live_soon");
+  }
+  return kinds;
+}

@@ -16,4 +16,10 @@ crons.hourly(
   internal.mentorPortal.reminders.sendDue,
 );
 
+crons.daily(
+  "mentor training reminders",
+  { hourUTC: 14, minuteUTC: 0 },
+  internal.mentorPortal.trainingReminders.sendDue,
+);
+
 export default crons;

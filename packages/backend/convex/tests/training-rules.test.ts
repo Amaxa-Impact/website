@@ -14,6 +14,7 @@ import {
   presentationOrder,
   quizPassed,
   readinessState,
+  remindersFor,
   scoreQuiz,
   withinLastWeek,
 } from "../mentorPortal/trainingRules";
@@ -401,5 +402,79 @@ describe("withinLastWeek", () => {
 
   it("is not in the future", () => {
     expect(withinLastWeek("2026-11-10", "2026-11-09")).toBe(false);
+  });
+});
+
+describe("remindersFor", () => {
+  const base = {
+    done: false,
+    locked: false,
+    required: true,
+    dueDate: null,
+    today: "2026-11-09",
+    startsAt: null,
+    now: Date.UTC(2026, 10, 9, 12, 0),
+  };
+
+  it("nothing to say about a session with no deadline", () => {
+    expect(remindersFor(base)).toEqual([]);
+  });
+
+  it("due soon from two days before the due date, through the day itself", () => {
+    expect(remindersFor({ ...base, dueDate: "2026-11-12" })).toEqual([]);
+    expect(remindersFor({ ...base, dueDate: "2026-11-11" })).toEqual([
+      "due_soon",
+    ]);
+    expect(remindersFor({ ...base, dueDate: "2026-11-09" })).toEqual([
+      "due_soon",
+    ]);
+  });
+
+  it("overdue after the due date", () => {
+    expect(remindersFor({ ...base, dueDate: "2026-11-08" })).toEqual([
+      "overdue",
+    ]);
+  });
+
+  it("a finished session never reminds", () => {
+    expect(
+      remindersFor({ ...base, dueDate: "2026-11-01", done: true }),
+    ).toEqual([]);
+  });
+
+  it("an optional session is never chased for its deadline", () => {
+    expect(
+      remindersFor({ ...base, dueDate: "2026-11-01", required: false }),
+    ).toEqual([]);
+  });
+
+  it("a locked session is not due soon, but is overdue once past its date", () => {
+    expect(
+      remindersFor({ ...base, dueDate: "2026-11-10", locked: true }),
+    ).toEqual([]);
+    expect(
+      remindersFor({ ...base, dueDate: "2026-11-01", locked: true }),
+    ).toEqual(["overdue"]);
+  });
+
+  it("a live session reminds in the last 24 hours before it starts", () => {
+    const hour = 3_600_000;
+    expect(remindersFor({ ...base, startsAt: base.now + 25 * hour })).toEqual(
+      [],
+    );
+    expect(remindersFor({ ...base, startsAt: base.now + 23 * hour })).toEqual([
+      "live_soon",
+    ]);
+    expect(remindersFor({ ...base, startsAt: base.now - hour })).toEqual([]);
+  });
+
+  it("can ask for a deadline and a live session at once", () => {
+    expect(
+      remindersFor({
+        ...base,
+        dueDate: "2026-11-10",
+        startsAt: base.now + 3_600_000,
+      }),
+    ).toEqual(["due_soon", "live_soon"]);
   });
 });

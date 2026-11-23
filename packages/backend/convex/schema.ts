@@ -662,6 +662,14 @@ export default defineSchema({
     .index("by_mentor_and_module", ["mentorId", "moduleId"])
     .index("by_module", ["moduleId"]),
 
+  // Which training reminders a mentor has had, so each goes out only once.
+  trainingReminders: defineTable({
+    mentorId: v.id("mentors"),
+    moduleId: v.id("mentorOnboardingModules"),
+    kind: v.string(),
+    sentAt: v.number(),
+  }).index("by_mentor_and_module", ["mentorId", "moduleId"]),
+
   // Readiness items that cannot be read from the team's data (a signed contract).
   teamMilestones: defineTable({
     projectId: v.id("projects"),
