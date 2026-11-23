@@ -434,6 +434,122 @@ describe("onboarding", () => {
     expect(progress[0]).toMatchObject({ quizScore: 1, quizTotal: 2 });
   });
 
+  describe("saving a knowledge check the way the editor sends it", () => {
+    // The editor sends the answers box split on newlines, so a trailing Enter
+    // or a blank line becomes an empty answer. That used to be rejected with
+    // "Each question needs text, at least 2 answers and a correct answer".
+    async function savedQuiz(
+      quiz: { question: string; options: string[]; correctIndex: number }[],
+    ) {
+      const { lead, projectId, save } = await modulesSetup();
+      const moduleId = await save("Quiz", ["soft_skills"], { quiz });
+      const stored = await lead.query(P.onboarding.listAdmin, { projectId });
+      return stored.find((m) => m._id === moduleId)?.quiz;
+    }
+
+    it("ignores a trailing blank line after the last answer", async () => {
+      expect(
+        await savedQuiz([
+          {
+            question: "What is the superpower?",
+            options: [
+              "1. It is faster",
+              "2. It is simpler",
+              "3. It is deps",
+              "",
+            ],
+            correctIndex: 2,
+          },
+        ]),
+      ).toEqual([
+        {
+          question: "What is the superpower?",
+          options: ["1. It is faster", "2. It is simpler", "3. It is deps"],
+          correctIndex: 2,
+        },
+      ]);
+    });
+
+    it("drops blank lines in the middle and keeps the right answer marked correct", async () => {
+      expect(
+        await savedQuiz([
+          { question: "Q", options: ["a", "", "b", "", "c"], correctIndex: 4 },
+        ]),
+      ).toEqual([{ question: "Q", options: ["a", "b", "c"], correctIndex: 2 }]);
+      expect(
+        await savedQuiz([
+          { question: "Q", options: ["", "a", "b"], correctIndex: 1 },
+        ]),
+      ).toEqual([{ question: "Q", options: ["a", "b"], correctIndex: 0 }]);
+    });
+
+    it("trims spaces around the question and each answer", async () => {
+      expect(
+        await savedQuiz([
+          { question: "  Q  ", options: ["  a ", " b  "], correctIndex: 1 },
+        ]),
+      ).toEqual([{ question: "Q", options: ["a", "b"], correctIndex: 1 }]);
+    });
+
+    it("scores a check that was saved with blank lines against the right answer", async () => {
+      const { projectId, addMentor, save } = await modulesSetup();
+      const moduleId = await save("Quiz", ["soft_skills"], {
+        quiz: [{ question: "Q", options: ["a", "", "b", ""], correctIndex: 2 }],
+      });
+      const maya = await addMentor("maya", "soft_skills");
+      // After cleaning, "b" is answer number 1 (a is 0).
+      expect(
+        await maya.api.mutation(P.onboarding.submitCheck, {
+          projectId,
+          moduleId,
+          answers: [1],
+        }),
+      ).toEqual({ score: 1, total: 1 });
+    });
+
+    it("says which question is wrong and why", async () => {
+      const { save } = await modulesSetup();
+      const bad = (quiz: Parameters<typeof savedQuiz>[0]) =>
+        save("Quiz", ["soft_skills"], { quiz });
+      const good = { question: "Fine", options: ["a", "b"], correctIndex: 0 };
+
+      await expect(
+        bad([good, { question: "  ", options: ["a", "b"], correctIndex: 0 }]),
+      ).rejects.toThrow("Question 2 needs some text");
+      await expect(
+        bad([
+          { question: "Q", options: ["only one", "", ""], correctIndex: 0 },
+        ]),
+      ).rejects.toThrow("Question 1 needs at least 2 answers");
+      await expect(
+        bad([
+          good,
+          good,
+          { question: "Q", options: ["a", "b"], correctIndex: 5 },
+        ]),
+      ).rejects.toThrow("Question 3 needs a correct answer");
+      // The marked answer is a blank line: there is nothing to be correct.
+      await expect(
+        bad([{ question: "Q", options: ["a", "", "b"], correctIndex: 1 }]),
+      ).rejects.toThrow("Question 1 needs a correct answer");
+    });
+
+    it("still allows at most 5 questions", async () => {
+      const { save } = await modulesSetup();
+      const q = { question: "Q", options: ["a", "b"], correctIndex: 0 };
+      await expect(
+        save("Quiz", ["soft_skills"], {
+          quiz: Array.from({ length: 6 }, () => q),
+        }),
+      ).rejects.toThrow(/up to 5 questions/);
+      await expect(
+        save("Quiz", ["soft_skills"], {
+          quiz: Array.from({ length: 5 }, () => q),
+        }),
+      ).resolves.toBeDefined();
+    });
+  });
+
   it("refuses unsafe links", async () => {
     const { save } = await modulesSetup();
     await expect(

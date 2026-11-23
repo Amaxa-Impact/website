@@ -64,6 +64,55 @@ interface ModuleInput {
   quiz?: Doc<"mentorOnboardingModules">["quiz"];
 }
 
+type QuizInput = NonNullable<ModuleInput["quiz"]>;
+
+/**
+ * Tidies a knowledge check before it is saved. The editor sends the answers box
+ * split on newlines, so a trailing Enter or a blank line arrives as an empty
+ * answer; those are dropped (and the correct answer follows its text to its new
+ * position) rather than rejecting the whole check. Spaces around the question
+ * and answers are trimmed. What is left must still make sense, and the message
+ * says which question is the problem.
+ */
+function cleanQuiz(quiz: QuizInput | undefined): QuizInput | undefined {
+  if (!quiz?.length) {
+    return undefined;
+  }
+  if (quiz.length > MAX_QUIZ_QUESTIONS) {
+    throw new ConvexError(
+      `A check can have up to ${MAX_QUIZ_QUESTIONS} questions`,
+    );
+  }
+  return quiz.map((q, index) => {
+    const number = index + 1;
+    const question = q.question.trim();
+    if (question === "") {
+      throw new ConvexError(`Question ${number} needs some text`);
+    }
+
+    const options: string[] = [];
+    let correctIndex = -1;
+    q.options.forEach((option, position) => {
+      const text = option.trim();
+      if (text === "") {
+        return;
+      }
+      if (position === q.correctIndex) {
+        correctIndex = options.length;
+      }
+      options.push(text);
+    });
+
+    if (options.length < 2) {
+      throw new ConvexError(`Question ${number} needs at least 2 answers`);
+    }
+    if (correctIndex === -1) {
+      throw new ConvexError(`Question ${number} needs a correct answer`);
+    }
+    return { question, options, correctIndex };
+  });
+}
+
 function cleanModule(input: ModuleInput) {
   if (input.tracks.length === 0) {
     throw new ConvexError("Choose at least one mentor type");
@@ -78,27 +127,7 @@ function cleanModule(input: ModuleInput) {
   if (body === "" && !videoUrl && !linkUrl && !input.fileStorageId) {
     throw new ConvexError("Add text, a video, a file or a link");
   }
-  const quiz = input.quiz?.length ? input.quiz : undefined;
-  if (quiz) {
-    if (quiz.length > MAX_QUIZ_QUESTIONS) {
-      throw new ConvexError(
-        `A check can have up to ${MAX_QUIZ_QUESTIONS} questions`,
-      );
-    }
-    for (const q of quiz) {
-      if (
-        q.question.trim() === "" ||
-        q.options.length < 2 ||
-        q.options.some((o) => o.trim() === "") ||
-        q.correctIndex < 0 ||
-        q.correctIndex >= q.options.length
-      ) {
-        throw new ConvexError(
-          "Each question needs text, at least 2 answers and a correct answer",
-        );
-      }
-    }
-  }
+  const quiz = cleanQuiz(input.quiz);
   return {
     title: requireText(input.title, "Title"),
     tracks: [...new Set(input.tracks)],
