@@ -183,6 +183,40 @@ describe("Training Hub", () => {
     );
   });
 
+  it("does not list a module again below its own edit form", () => {
+    render(<TrainingHub programId={programId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Welcome" }));
+
+    // The form is open for Welcome, so Welcome's row is gone from the list...
+    expect(screen.getByText("Edit module")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Welcome" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Move Welcome up" }),
+    ).toBeNull();
+    // ...while the other modules stay.
+    expect(screen.getByRole("button", { name: "Safety" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+  });
+
+  it("brings the module back into the list when the edit is cancelled", () => {
+    render(<TrainingHub programId={programId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Welcome" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByText("Edit module")).toBeNull();
+    expect(screen.getByRole("button", { name: "Welcome" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(2);
+  });
+
+  it("keeps every module listed while adding a new one", () => {
+    render(<TrainingHub programId={programId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+
+    expect(screen.getByText("New module")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Welcome" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Safety" })).toBeTruthy();
+  });
+
   it("makes each module's title its own edit link", () => {
     render(<TrainingHub programId={programId} />);
     expect(screen.getByRole("button", { name: "Welcome" })).toBeTruthy();

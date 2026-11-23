@@ -329,70 +329,74 @@ export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
         editing === null && <EmptyState>No modules yet.</EmptyState>
       ) : (
         <ol className="space-y-2">
-          {modules.map((m, index) => (
-            <li
-              className="bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3"
-              key={m._id}
-            >
-              <div className="min-w-40 flex-1">
-                <button
-                  className="text-left text-sm font-medium hover:underline focus-visible:underline"
-                  onClick={() => setEditing(m._id)}
+          {modules.map((m, index) =>
+            // The module open in the editor above is not listed again: a
+            // second copy below the form reads like a separate module.
+            m._id === editing ? null : (
+              <li
+                className="bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3"
+                key={m._id}
+              >
+                <div className="min-w-40 flex-1">
+                  <button
+                    className="text-left text-sm font-medium hover:underline focus-visible:underline"
+                    onClick={() => setEditing(m._id)}
+                    type="button"
+                  >
+                    {m.title}
+                  </button>
+                  <p className="text-muted-foreground text-xs">
+                    {m.tracks.map((t) => TRACK_LABELS[t]).join(", ")}
+                  </p>
+                </div>
+                {m.retiredAt && <Badge variant="secondary">Retired</Badge>}
+                <Button
+                  aria-label={`Move ${m.title} up`}
+                  disabled={index === 0}
+                  onClick={() => move(index, -1)}
+                  size="icon-sm"
                   type="button"
+                  variant="ghost"
                 >
-                  {m.title}
-                </button>
-                <p className="text-muted-foreground text-xs">
-                  {m.tracks.map((t) => TRACK_LABELS[t]).join(", ")}
-                </p>
-              </div>
-              {m.retiredAt && <Badge variant="secondary">Retired</Badge>}
-              <Button
-                aria-label={`Move ${m.title} up`}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-              >
-                <IconArrowUp />
-              </Button>
-              <Button
-                aria-label={`Move ${m.title} down`}
-                disabled={index === modules.length - 1}
-                onClick={() => move(index, 1)}
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-              >
-                <IconArrowDown />
-              </Button>
-              <Button
-                onClick={() => setEditing(m._id)}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                Edit
-              </Button>
-              <Button
-                onClick={() =>
-                  void notify(
-                    setRetired({
-                      programId,
-                      moduleId: m._id,
-                      retired: !m.retiredAt,
-                    }),
-                  )
-                }
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                {m.retiredAt ? "Restore" : "Delete"}
-              </Button>
-            </li>
-          ))}
+                  <IconArrowUp />
+                </Button>
+                <Button
+                  aria-label={`Move ${m.title} down`}
+                  disabled={index === modules.length - 1}
+                  onClick={() => move(index, 1)}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <IconArrowDown />
+                </Button>
+                <Button
+                  onClick={() => setEditing(m._id)}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Edit
+                </Button>
+                <Button
+                  onClick={() =>
+                    void notify(
+                      setRetired({
+                        programId,
+                        moduleId: m._id,
+                        retired: !m.retiredAt,
+                      }),
+                    )
+                  }
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  {m.retiredAt ? "Restore" : "Delete"}
+                </Button>
+              </li>
+            ),
+          )}
         </ol>
       )}
     </>
