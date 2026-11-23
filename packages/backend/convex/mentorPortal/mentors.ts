@@ -14,6 +14,8 @@ import {
   requireText,
 } from "./access";
 import { modulesForMentor, modulesForProject } from "./trainingModules";
+import { todayUtc } from "./trainingProgress";
+import { cohortStarted } from "./trainingRules";
 import { mentorTypeValidator } from "./validators";
 
 const INVITE_DAYS = 7;
@@ -69,10 +71,28 @@ export const access = query({
         .unique(),
     ]);
     if (!isAdmin && !mentor) {
-      return { isAdmin: false, mentor: null, orgName: null, logoUrl: null };
+      return {
+        isAdmin: false,
+        mentor: null,
+        trainingFirst: false,
+        orgName: null,
+        logoUrl: null,
+      };
     }
+    // A mentor who is not also staff sees their training, not the team
+    // dashboard, as the team's Home until the program starts.
+    const program =
+      project.programId === undefined
+        ? null
+        : await ctx.db.get(project.programId);
+    const trainingFirst =
+      mentor !== null &&
+      !isAdmin &&
+      program !== null &&
+      !cohortStarted(program.startDate, todayUtc());
     return {
       isAdmin,
+      trainingFirst,
       mentor: mentor && {
         id: mentor._id,
         name: mentor.name,

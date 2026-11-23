@@ -5,6 +5,7 @@ import {
   addDays,
   chainBuilt,
   cohortStarted,
+  daysUntil,
   dueDateFor,
   hasRequirements,
   isCorrect,
@@ -476,5 +477,15 @@ describe("remindersFor", () => {
         startsAt: base.now + 3_600_000,
       }),
     ).toEqual(["due_soon", "live_soon"]);
+  });
+});
+
+describe("daysUntil", () => {
+  it("counts whole days, forward and back, across month ends", () => {
+    expect(daysUntil("2026-11-12", "2026-11-09")).toBe(3);
+    expect(daysUntil("2026-11-09", "2026-11-09")).toBe(0);
+    expect(daysUntil("2026-11-01", "2026-11-09")).toBe(-8);
+    expect(daysUntil("2026-12-01", "2026-11-29")).toBe(2);
+    expect(daysUntil("2027-01-01", "2026-12-31")).toBe(1);
   });
 });

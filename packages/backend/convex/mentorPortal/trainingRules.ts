@@ -351,3 +351,12 @@ export function remindersFor(input: ReminderInput): ReminderKind[] {
   }
   return kinds;
 }
+
+/** Whole days from `today` to `date` (negative when `date` has passed). */
+export function daysUntil(date: string, today: string): number {
+  const [y1, m1, d1] = today.split("-").map(Number) as [number, number, number];
+  const [y2, m2, d2] = date.split("-").map(Number) as [number, number, number];
+  return Math.round(
+    (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000,
+  );
+}

@@ -277,7 +277,7 @@ export async function finalizeIfReady(
 }
 
 /** The start date of the program a team belongs to, if it has one. */
-async function programStartOf(
+export async function programStartOf(
   ctx: Ctx,
   project: Doc<"projects">,
 ): Promise<string | undefined> {

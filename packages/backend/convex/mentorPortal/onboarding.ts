@@ -32,8 +32,15 @@ import {
   bestResult,
   finalizeIfReady,
   mentorSessions,
+  programStartOf,
+  todayUtc,
 } from "./trainingProgress";
-import { presentationOrder, quizPassed, scoreQuiz } from "./trainingRules";
+import {
+  daysUntil,
+  presentationOrder,
+  quizPassed,
+  scoreQuiz,
+} from "./trainingRules";
 import {
   assignmentValidator,
   liveSessionValidator,
@@ -203,7 +210,12 @@ export const myChecklist = mentorQuery({
     const views = await viewsFor(ctx);
     const required = views.filter((v) => v.required);
     const next = views.find((v) => v.required && !v.done && !v.locked);
+    const programStart = await programStartOf(ctx, ctx.project);
+    const untilStart =
+      programStart === undefined ? null : daysUntil(programStart, todayUtc());
     return {
+      programStart: programStart ?? null,
+      daysToStart: untilStart !== null && untilStart > 0 ? untilStart : null,
       modules: views.map((v) => ({
         id: v.module._id,
         title: v.module.title,
