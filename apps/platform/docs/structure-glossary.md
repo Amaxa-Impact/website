@@ -197,8 +197,8 @@ sidebar) where organization admins write the program's training modules once:
 text, video, file or link, plus an optional knowledge check. Every team in the
 program shares them.
 
-- Mentors still complete the training in their **team's** mentor portal
-  (Onboarding), and their progress stays per mentor. The team's mentor portal no
+- Mentors complete the training from their **team's Home** (see "What a mentor
+  sees" below), and their progress stays per mentor. The team's mentor portal no
   longer has a Training tab; the old `/team/{id}/mentor-portal/admin/onboarding`
   address redirects to the Training Hub.
 - **Delete is permanent.** Deleting a module (after a confirmation: "Are you sure
@@ -210,3 +210,55 @@ program shares them.
   keeps using modules saved on the team itself, and modules saved on a team before
   this change still show to that team until `migrations:moveTrainingToPrograms`
   (dry run first, safe to repeat) hands them to the team's program.
+
+### Training Hub v2 (sessions, homework, policies, readiness)
+
+The Training Hub page has five sections.
+
+- **Sessions.** Each session can be self-paced or a **live session** (start and
+  end time, join link, place). It has text (with `# heading`, `- bullets`,
+  `1. numbered`, `[ ] checklist`, `**bold**`, `[words](https://link)`), a video, a
+  file, a link and any number of labelled **resources**. It can be **required** or
+  optional, **take about N minutes**, have a **deadline** (a date, or N days from
+  the program's start date, negative for before) and "finish the previous required
+  session first" (**locks** it until then). It can have a **knowledge check** with
+  single-answer, multiple-answer and put-in-order questions, an optional scenario
+  and an explanation per question, and a **pass mark**; **homework** (text, link
+  or file); a **sign-off** statement; and attached **policies**.
+- **Homework.** A review queue: Approve, or Ask for changes (feedback required).
+  A mentor can hand in again after changes are asked for.
+- **Policies.** Written once per program and attached to sessions. A mentor
+  acknowledges one by typing their name. Changing a policy's text raises its
+  version and asks every mentor again (with a "what changed" note); a session they
+  already finished stays finished. Deleting a policy removes it from sessions.
+- **Insights.** Per session: how many mentors finished, who is overdue, average
+  rating, comments (shown without names), check pass rate, the most-missed
+  questions, and homework waiting.
+- **Readiness.** Per team: mentors trained, critical chain built (3 linked tasks;
+  due 14 days after the start), weekly minutes submitted (a log in the last 7
+  days, from a week into the program) and contract signed (marked by an admin or
+  the team's mentors; due by the start date). Each is Done, Not yet, or Behind.
+
+**When is a session complete?** When everything it asks for is done: the
+knowledge check passed (with no pass mark, taking it is enough), homework handed
+in (and not sent back for changes), the sign-off signed, policies acknowledged at
+their current version, and for a live session attendance marked by an admin or
+the recording watched. A session that asks for none of these is finished with
+"Mark complete". Completion is never undone later.
+
+**Reminders.** A daily job (14:00 UTC) emails each active mentor who has not
+turned reminders off, once per session and reason: due within 2 days, overdue,
+or a live session in the next 24 hours.
+
+**What a mentor sees.** A mentor who is not also staff sees the Training Hub as
+the team's Home (and the sidebar item is called "Training Hub") until the
+program's **start date**; a program with no start date yet counts as before.
+After that, Home is the normal team dashboard and the same hub stays under
+Mentor portal > Training. Admins and coaches always see the dashboard.
+
+Decisions worth knowing: due dates and "before the program" use UTC dates;
+retries on a knowledge check are unlimited and the right answers are shown only
+once passed; check comments are anonymous; role tracks (coach vs leadership) were
+not built because the portal has no role to attach them to (mentors are only
+soft skills, technical or both). The build plan is in
+`training-hub-v2-plan.md`.

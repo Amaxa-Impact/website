@@ -104,6 +104,28 @@ describe("team sidebar", () => {
     expect(screen.getByRole("link", { name: "Mentor portal" })).toBeTruthy();
   });
 
+  it("calls Home the Training Hub for a mentor whose Home is their training", () => {
+    state.portalAccess = {
+      isAdmin: false,
+      mentor: { id: "m1" },
+      trainingFirst: true,
+    } as typeof state.portalAccess;
+    renderSidebar();
+    expect(screen.getByRole("link", { name: "Training Hub" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+  });
+
+  it("keeps calling it Home otherwise", () => {
+    state.portalAccess = {
+      isAdmin: false,
+      mentor: { id: "m1" },
+      trainingFirst: false,
+    } as typeof state.portalAccess;
+    renderSidebar();
+    expect(screen.getByRole("link", { name: "Home" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Training Hub" })).toBeNull();
+  });
+
   it("names the person's role in the program's words", () => {
     state.settings = {
       coachLabel: "Trainer",

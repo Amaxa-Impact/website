@@ -137,6 +137,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const parentOf = (element: HTMLElement) => {
+  const parent = element.parentElement;
+  if (!parent) throw new Error("no parent element");
+  return parent;
+};
+
 const home = () => render(<TrainingHome base={base} projectId={projectId} />);
 
 describe("the training hub", () => {
@@ -220,7 +226,7 @@ describe("the training hub", () => {
       ]),
     );
     home();
-    const section = screen.getByText("Next live session:").parentElement!;
+    const section = parentOf(screen.getByText("Next live session:"));
     expect(section.textContent).toContain("Meeting 1");
     expect(
       screen.getByRole("link", { name: "Join link" }).getAttribute("href"),
@@ -237,12 +243,16 @@ describe("the training hub", () => {
       ]),
     );
     home();
-    const required = screen.getByRole("heading", {
-      name: "Required",
-    }).parentElement!;
-    const optional = screen.getByRole("heading", {
-      name: "Optional",
-    }).parentElement!;
+    const required = parentOf(
+      screen.getByRole("heading", {
+        name: "Required",
+      }),
+    );
+    const optional = parentOf(
+      screen.getByRole("heading", {
+        name: "Optional",
+      }),
+    );
     expect(within(required).getByText("Must do")).toBeTruthy();
     expect(within(optional).getByText("Nice to have")).toBeTruthy();
   });

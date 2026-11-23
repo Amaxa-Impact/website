@@ -43,9 +43,13 @@ export function AppSidebar({
     teamSettings.mentorPortalEnabled &&
     (portalAccess?.isAdmin === true || Boolean(portalAccess?.mentor));
 
+  // Until the program starts a mentor's Home is their training hub.
+  const homeName =
+    portalAccess?.trainingFirst === true ? "Training Hub" : "Home";
+
   const links = [
     {
-      name: "Home",
+      name: homeName,
       url: `/${workspace.slug}/team/${projectId}`,
       icon: Layout,
     },

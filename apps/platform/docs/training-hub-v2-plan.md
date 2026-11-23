@@ -6,18 +6,18 @@ own commit with tests. Anything marked DECISION was my call and is easy to chang
 
 ## The ten additions (from the earlier suggestion list)
 
-| # | Addition | Admin side (Training Hub, program page) | Mentor side (team Home) |
-|---|----------|-----------------------------------------|-------------------------|
-| 1 | Homework and submissions | Set an assignment per session; review queue with feedback | Submit text, a link or a file; see status and feedback |
-| 2 | Live sessions | Date, time, join link, location; mark attendance; attach recording | See upcoming sessions and the join link; recording afterwards |
-| 3 | Several resources per session | List of labelled links | Resource list; Figma/Google slides open in a new tab |
-| 4 | Shared policies + re-acknowledge | Policy library with versions; "what changed" note | Acknowledge policies; asked again when one changes |
-| 5 | Better knowledge checks | Single, multiple-select and ordering questions; explanations; pass mark | Scenario-style questions, feedback per question, retries |
-| 6 | Sign-offs | Optional sign-off statement per session | Type your name to confirm; stored with a timestamp |
-| 7 | Order and deadlines | Required/optional, due date (fixed or days from program start), "finish the previous one first" | Due dates, overdue flag, locked sessions, reminder emails |
-| 8 | Tie training to real team activity | Team readiness table for the program | A readiness checklist for their own team |
-| 9 | Feedback on the training | Ratings and comments per session | Rate each session |
-| 10 | Roles and formatting | Estimated time, headings/bullets/bold in session text | Formatted text |
+| #   | Addition                           | Admin side (Training Hub, program page)                                                         | Mentor side (team Home)                                       |
+| --- | ---------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 1   | Homework and submissions           | Set an assignment per session; review queue with feedback                                       | Submit text, a link or a file; see status and feedback        |
+| 2   | Live sessions                      | Date, time, join link, location; mark attendance; attach recording                              | See upcoming sessions and the join link; recording afterwards |
+| 3   | Several resources per session      | List of labelled links                                                                          | Resource list; Figma/Google slides open in a new tab          |
+| 4   | Shared policies + re-acknowledge   | Policy library with versions; "what changed" note                                               | Acknowledge policies; asked again when one changes            |
+| 5   | Better knowledge checks            | Single, multiple-select and ordering questions; explanations; pass mark                         | Scenario-style questions, feedback per question, retries      |
+| 6   | Sign-offs                          | Optional sign-off statement per session                                                         | Type your name to confirm; stored with a timestamp            |
+| 7   | Order and deadlines                | Required/optional, due date (fixed or days from program start), "finish the previous one first" | Due dates, overdue flag, locked sessions, reminder emails     |
+| 8   | Tie training to real team activity | Team readiness table for the program                                                            | A readiness checklist for their own team                      |
+| 9   | Feedback on the training           | Ratings and comments per session                                                                | Rate each session                                             |
+| 10  | Roles and formatting               | Estimated time, headings/bullets/bold in session text                                           | Formatted text                                                |
 
 ## Where mentors see it
 
@@ -42,6 +42,14 @@ stays one click away. Admins and coaches always see the dashboard.
 - DECISION: reminders reuse the existing hourly/daily cron and mentor email.
 - DECISION: all data changes are additive and optional; existing modules keep
   working unchanged.
+
+## Status (built 2026-11-23)
+
+All nine stages are done and committed on `feat/training-hub-v2`, one commit per
+stage. Everything is covered by automated tests and was mutation-checked; nothing
+was clicked through in a signed-in browser. Role tracks were not built (see
+Decisions). The new admin queries were also run against the dev deployment's real
+data (the four coach modules) and returned sensible results.
 
 ## Stages
 
