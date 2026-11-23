@@ -335,7 +335,13 @@ export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
               key={m._id}
             >
               <div className="min-w-40 flex-1">
-                <p className="text-sm font-medium">{m.title}</p>
+                <button
+                  className="text-left text-sm font-medium hover:underline focus-visible:underline"
+                  onClick={() => setEditing(m._id)}
+                  type="button"
+                >
+                  {m.title}
+                </button>
                 <p className="text-muted-foreground text-xs">
                   {m.tracks.map((t) => TRACK_LABELS[t]).join(", ")}
                 </p>
@@ -383,7 +389,7 @@ export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
                 type="button"
                 variant="ghost"
               >
-                {m.retiredAt ? "Restore" : "Retire"}
+                {m.retiredAt ? "Restore" : "Delete"}
               </Button>
             </li>
           ))}

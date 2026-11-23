@@ -126,14 +126,16 @@ describe("Training Hub", () => {
     ).toBe(true);
   });
 
-  it("retires and restores a module in this program", async () => {
+  it("deletes and restores a module in this program", async () => {
     queries.set("hub.listModules", [
       module_("m1", "Welcome"),
       module_("m2", "Old one", { retiredAt: 5 }),
     ]);
     render(<TrainingHub programId={programId} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Retire" }));
+    // The button is called Delete (not Retire); a deleted module can be restored.
+    expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
     await waitFor(() => {
       expect(called("hub.setModuleRetired")).toHaveBeenCalledWith({
@@ -168,6 +170,23 @@ describe("Training Hub", () => {
     expect(called("hub.saveModule")?.mock.calls[0]?.[0]).not.toHaveProperty(
       "moduleId",
     );
+  });
+
+  it("opens a module for editing when its title is clicked, like the Edit button", () => {
+    render(<TrainingHub programId={programId} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Safety" }));
+    expect(screen.getByText("Edit module")).toBeTruthy();
+    // The second module's own values, not the first's.
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
+      "Safety",
+    );
+  });
+
+  it("makes each module's title its own edit link", () => {
+    render(<TrainingHub programId={programId} />);
+    expect(screen.getByRole("button", { name: "Welcome" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Safety" })).toBeTruthy();
   });
 
   it("edits an existing module of this program", async () => {
