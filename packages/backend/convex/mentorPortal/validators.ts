@@ -23,10 +23,47 @@ export const memberAttendanceValidator = v.object({
   present: v.boolean(),
 });
 
+export const questionTypeValidator = v.union(
+  v.literal("single"),
+  v.literal("multi"),
+  v.literal("order"),
+);
+
+/**
+ * One knowledge-check question. `single` (the original kind) has one correct
+ * option; `multi` has several (`correctIndexes`); `order` asks for the options
+ * in sequence (`correctOrder` lists option positions, first to last). Everything
+ * past `correctIndex` is optional so checks saved before these existed still work.
+ */
 export const quizQuestionValidator = v.object({
   question: v.string(),
   options: v.array(v.string()),
   correctIndex: v.number(),
+  type: v.optional(questionTypeValidator),
+  correctIndexes: v.optional(v.array(v.number())),
+  correctOrder: v.optional(v.array(v.number())),
+  explanation: v.optional(v.string()),
+  scenario: v.optional(v.string()),
+});
+
+/** What a mentor answers: one option, or a list of options / an order. */
+export const quizAnswerValidator = v.union(v.number(), v.array(v.number()));
+
+export const resourceValidator = v.object({
+  label: v.string(),
+  url: v.string(),
+});
+
+export const liveSessionValidator = v.object({
+  startsAt: v.number(),
+  endsAt: v.optional(v.number()),
+  joinUrl: v.optional(v.string()),
+  location: v.optional(v.string()),
+});
+
+export const assignmentValidator = v.object({
+  instructions: v.string(),
+  kind: v.union(v.literal("text"), v.literal("link"), v.literal("file")),
 });
 
 export const logQuestionValidator = v.object({

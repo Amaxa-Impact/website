@@ -2,14 +2,17 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import {
+  assignmentValidator,
   attendanceValidator,
   channelLinkValidator,
   guideSessionFields,
+  liveSessionValidator,
   logAnswerValidator,
   logQuestionValidator,
   memberAttendanceValidator,
   mentorTypeValidator,
   quizQuestionValidator,
+  resourceValidator,
   trackValidator,
 } from "./mentorPortal/validators";
 import { bufferMethodValidator } from "./taskFields";
@@ -544,9 +547,127 @@ export default defineSchema({
     fileName: v.optional(v.string()),
     quiz: v.optional(v.array(quizQuestionValidator)),
     retiredAt: v.optional(v.number()),
+    // Training Hub v2. All optional: a module without them behaves as before.
+    kind: v.optional(v.union(v.literal("self_paced"), v.literal("live"))),
+    live: v.optional(liveSessionValidator),
+    resources: v.optional(v.array(resourceValidator)),
+    estimatedMinutes: v.optional(v.number()),
+    // Missing means required.
+    required: v.optional(v.boolean()),
+    // Due on a fixed date (YYYY-MM-DD) or this many days from the program's
+    // start date (negative is before it). A fixed date wins.
+    dueDate: v.optional(v.string()),
+    dueOffsetDays: v.optional(v.number()),
+    // Locked until the nearest earlier required session is complete.
+    requiresPrevious: v.optional(v.boolean()),
+    assignment: v.optional(assignmentValidator),
+    // A statement the mentor confirms by typing their name.
+    signOffStatement: v.optional(v.string()),
+    policyIds: v.optional(v.array(v.id("trainingPolicies"))),
+    passMarkPercent: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_project", ["projectId"])
     .index("by_program", ["programId"]),
+
+  // A policy mentors must acknowledge. Editing the text bumps `version`, which
+  // asks every mentor to acknowledge it again.
+  trainingPolicies: defineTable({
+    programId: v.id("programs"),
+    title: v.string(),
+    body: v.string(),
+    version: v.number(),
+    changeNote: v.optional(v.string()),
+    updatedAt: v.number(),
+    retiredAt: v.optional(v.number()),
+  }).index("by_program", ["programId"]),
+
+  mentorPolicyAcks: defineTable({
+    projectId: v.id("projects"),
+    policyId: v.id("trainingPolicies"),
+    mentorId: v.id("mentors"),
+    version: v.number(),
+    typedName: v.string(),
+    acknowledgedAt: v.number(),
+  })
+    .index("by_mentor_and_policy", ["mentorId", "policyId"])
+    .index("by_policy", ["policyId"]),
+
+  mentorOnboardingSubmissions: defineTable({
+    projectId: v.id("projects"),
+    moduleId: v.id("mentorOnboardingModules"),
+    mentorId: v.id("mentors"),
+    text: v.optional(v.string()),
+    url: v.optional(v.string()),
+    storageId: v.optional(v.id("_storage")),
+    fileName: v.optional(v.string()),
+    submittedAt: v.number(),
+    status: v.union(
+      v.literal("submitted"),
+      v.literal("reviewed"),
+      v.literal("needs_changes"),
+    ),
+    feedback: v.optional(v.string()),
+    reviewedAt: v.optional(v.number()),
+  })
+    .index("by_mentor_and_module", ["mentorId", "moduleId"])
+    .index("by_module", ["moduleId"]),
+
+  mentorQuizAttempts: defineTable({
+    projectId: v.id("projects"),
+    moduleId: v.id("mentorOnboardingModules"),
+    mentorId: v.id("mentors"),
+    score: v.number(),
+    total: v.number(),
+    passed: v.boolean(),
+    // Positions of the questions answered wrongly, for the "most missed" stats.
+    missed: v.array(v.number()),
+    attemptedAt: v.number(),
+  })
+    .index("by_mentor_and_module", ["mentorId", "moduleId"])
+    .index("by_module", ["moduleId"]),
+
+  mentorOnboardingSignoffs: defineTable({
+    projectId: v.id("projects"),
+    moduleId: v.id("mentorOnboardingModules"),
+    mentorId: v.id("mentors"),
+    typedName: v.string(),
+    statement: v.string(),
+    signedAt: v.number(),
+  })
+    .index("by_mentor_and_module", ["mentorId", "moduleId"])
+    .index("by_module", ["moduleId"]),
+
+  // Whether a mentor was at a live session (marked by an admin) and whether they
+  // watched its recording instead.
+  mentorSessionAttendance: defineTable({
+    projectId: v.id("projects"),
+    moduleId: v.id("mentorOnboardingModules"),
+    mentorId: v.id("mentors"),
+    attended: v.boolean(),
+    markedAt: v.optional(v.number()),
+    watchedRecordingAt: v.optional(v.number()),
+  })
+    .index("by_mentor_and_module", ["mentorId", "moduleId"])
+    .index("by_module", ["moduleId"]),
+
+  mentorTrainingFeedback: defineTable({
+    projectId: v.id("projects"),
+    moduleId: v.id("mentorOnboardingModules"),
+    mentorId: v.id("mentors"),
+    rating: v.number(),
+    comment: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_mentor_and_module", ["mentorId", "moduleId"])
+    .index("by_module", ["moduleId"]),
+
+  // Readiness items that cannot be read from the team's data (a signed contract).
+  teamMilestones: defineTable({
+    projectId: v.id("projects"),
+    key: v.string(),
+    doneAt: v.number(),
+  }).index("by_project_and_key", ["projectId", "key"]),
 
   mentorOnboardingCompletions: defineTable({
     projectId: v.id("projects"),

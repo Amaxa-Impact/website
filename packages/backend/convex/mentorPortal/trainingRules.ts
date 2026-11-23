@@ -1,0 +1,215 @@
+/**
+ * The rules of a training session, kept free of the database so they can be
+ * tested on their own: due dates, scoring the three kinds of question, which
+ * sessions are locked, and what a session still needs before it counts as done.
+ */
+
+export type QuestionType = "single" | "multi" | "order";
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  type?: QuestionType;
+  correctIndexes?: number[];
+  correctOrder?: number[];
+  explanation?: string;
+  scenario?: string;
+}
+
+/** What a mentor answered: one option, a set of options, or an order. */
+export type QuizAnswer = number | number[];
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function addDays(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+interface DueFields {
+  dueDate?: string;
+  dueOffsetDays?: number;
+}
+
+/**
+ * When a session is due: a fixed date, or a number of days from the program's
+ * start date (negative is before it). A fixed date wins. Null when there is no
+ * deadline, or when it is relative and the program has no start date yet.
+ */
+export function dueDateFor(
+  mod: DueFields,
+  programStart: string | undefined,
+): string | null {
+  if (mod.dueDate && ISO_DATE.test(mod.dueDate)) {
+    return mod.dueDate;
+  }
+  if (
+    mod.dueOffsetDays !== undefined &&
+    programStart &&
+    ISO_DATE.test(programStart)
+  ) {
+    return addDays(programStart, mod.dueOffsetDays);
+  }
+  return null;
+}
+
+/** Overdue the day after the due date. Done sessions are never overdue. */
+export function isOverdue(
+  due: string | null,
+  today: string,
+  done: boolean,
+): boolean {
+  return !done && due !== null && today > due;
+}
+
+/** Whether the cohort has started: today is on or after the start date. */
+export function cohortStarted(
+  programStart: string | undefined,
+  today: string,
+): boolean {
+  return programStart !== undefined && ISO_DATE.test(programStart)
+    ? today >= programStart
+    : false;
+}
+
+function sameSet(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const setA = new Set(a);
+  return setA.size === a.length && b.every((x) => setA.has(x));
+}
+
+export function questionType(q: Pick<QuizQuestion, "type">): QuestionType {
+  return q.type ?? "single";
+}
+
+/** Whether one answer to one question is right. A missing answer is wrong. */
+export function isCorrect(
+  q: QuizQuestion,
+  answer: QuizAnswer | undefined,
+): boolean {
+  switch (questionType(q)) {
+    case "single":
+      return typeof answer === "number" && answer === q.correctIndex;
+    case "multi":
+      return (
+        Array.isArray(answer) &&
+        sameSet(answer, q.correctIndexes ?? [q.correctIndex])
+      );
+    case "order": {
+      const expected = q.correctOrder ?? [];
+      return (
+        Array.isArray(answer) &&
+        answer.length === expected.length &&
+        answer.every((value, i) => value === expected[i])
+      );
+    }
+  }
+}
+
+export function scoreQuiz(
+  quiz: QuizQuestion[],
+  answers: (QuizAnswer | undefined)[],
+) {
+  const results = quiz.map((q, i) => isCorrect(q, answers[i]));
+  return {
+    score: results.filter(Boolean).length,
+    total: quiz.length,
+    results,
+  };
+}
+
+/** No pass mark means any submission counts (how knowledge checks began). */
+export function quizPassed(
+  score: number,
+  total: number,
+  passMarkPercent: number | undefined,
+): boolean {
+  if (passMarkPercent === undefined || total === 0) return true;
+  return (score / total) * 100 >= passMarkPercent;
+}
+
+export interface SessionRequirements {
+  hasQuiz: boolean;
+  passMarkPercent?: number;
+  needsHomework: boolean;
+  needsSignOff: boolean;
+  isLive: boolean;
+  hasRecording: boolean;
+}
+
+export interface SessionProgress {
+  bestScore?: number;
+  quizTotal?: number;
+  homeworkSubmitted: boolean;
+  signedOff: boolean;
+  attended: boolean;
+  watchedRecording: boolean;
+}
+
+/** What a session still needs, in words. Empty means it can be completed. */
+export function missingRequirements(
+  req: SessionRequirements,
+  progress: SessionProgress,
+): string[] {
+  const missing: string[] = [];
+  if (req.hasQuiz) {
+    const taken = progress.bestScore !== undefined;
+    if (
+      !taken ||
+      !quizPassed(
+        progress.bestScore ?? 0,
+        progress.quizTotal ?? 0,
+        req.passMarkPercent,
+      )
+    ) {
+      missing.push(
+        req.passMarkPercent === undefined
+          ? "take the knowledge check"
+          : `pass the knowledge check (${req.passMarkPercent}% to pass)`,
+      );
+    }
+  }
+  if (req.needsHomework && !progress.homeworkSubmitted) {
+    missing.push("submit the homework");
+  }
+  if (req.needsSignOff && !progress.signedOff) {
+    missing.push("sign off");
+  }
+  if (
+    req.isLive &&
+    !progress.attended &&
+    !(req.hasRecording && progress.watchedRecording)
+  ) {
+    missing.push(
+      req.hasRecording
+        ? "attend the live session or watch the recording"
+        : "attend the live session",
+    );
+  }
+  return missing;
+}
+
+/**
+ * The sessions locked behind an earlier one. A session with "finish the previous
+ * one first" is locked until the nearest earlier REQUIRED session is complete.
+ * `ordered` is the mentor's sessions in display order.
+ */
+export function lockedSessions(
+  ordered: { id: string; requiresPrevious?: boolean; required?: boolean }[],
+  completed: Set<string>,
+): Set<string> {
+  const locked = new Set<string>();
+  let blocker: string | null = null; // nearest earlier required session not done
+  for (const session of ordered) {
+    if (session.requiresPrevious && blocker !== null) {
+      locked.add(session.id);
+    }
+    if ((session.required ?? true) && !completed.has(session.id)) {
+      blocker ??= session.id;
+    }
+  }
+  return locked;
+}
