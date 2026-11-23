@@ -2,13 +2,12 @@ import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import type { MentorType } from "./access";
+import type { QuizAnswer, QuizQuestion } from "./trainingRules";
 import {
   adminMutation,
   adminQuery,
   assertWebUrl,
   inProject,
-  mentorCovers,
   mentorMutation,
   mentorQuery,
   requireText,
@@ -24,73 +23,20 @@ import {
   cleanSignOff,
 } from "./trainingFields";
 import {
+  moduleBelongsToProject,
+  modulesForMentor,
+  modulesForProject,
+} from "./trainingModules";
+import { bestResult, finalizeIfReady, trainingFor } from "./trainingProgress";
+import { presentationOrder, quizPassed, scoreQuiz } from "./trainingRules";
+import {
   assignmentValidator,
   liveSessionValidator,
+  quizAnswerValidator,
   quizQuestionValidator,
   resourceValidator,
   trackValidator,
 } from "./validators";
-
-/**
- * The modules a mentor sees, in order. A retired module stays only for those
- * who already completed it.
- */
-export function modulesForMentor<
-  M extends Pick<
-    Doc<"mentorOnboardingModules">,
-    "_id" | "order" | "retiredAt" | "tracks"
-  >,
->(
-  modules: M[],
-  completed: Set<Id<"mentorOnboardingModules">>,
-  type: MentorType,
-): M[] {
-  return modules
-    .filter((m) =>
-      m.retiredAt
-        ? completed.has(m._id)
-        : m.tracks.some((track) => mentorCovers(type, track)),
-    )
-    .sort((a, b) => a.order - b.order);
-}
-
-/**
- * The training modules a team's mentors work through: its program's library.
- * Modules saved on the team itself before training moved to programs still
- * count until a migration hands them to the program, and a team with no
- * program keeps using only its own.
- */
-export async function modulesForProject(
-  ctx: Pick<QueryCtx, "db">,
-  project: Doc<"projects">,
-): Promise<Doc<"mentorOnboardingModules">[]> {
-  const programId = project.programId;
-  const [fromProgram, fromTeam] = await Promise.all([
-    programId === undefined
-      ? Promise.resolve([])
-      : ctx.db
-          .query("mentorOnboardingModules")
-          .withIndex("by_program", (q) => q.eq("programId", programId))
-          .collect(),
-    ctx.db
-      .query("mentorOnboardingModules")
-      .withIndex("by_project", (q) => q.eq("projectId", project._id))
-      .collect(),
-  ]);
-  // A team's own module that already belongs to a program is that program's.
-  return [...fromProgram, ...fromTeam.filter((m) => m.programId === undefined)];
-}
-
-/** Whether a team's mentors may see this module. */
-export function moduleBelongsToProject(
-  mod: Doc<"mentorOnboardingModules">,
-  project: Doc<"projects">,
-): boolean {
-  if (mod.programId !== undefined) {
-    return mod.programId === project.programId;
-  }
-  return mod.projectId === project._id;
-}
 
 export const moduleFields = {
   title: v.string(),
@@ -239,86 +185,170 @@ export const mentorProgress = adminQuery({
   },
 });
 
+/** The start date of the program a team belongs to, if it has one. */
+async function programStartOf(
+  ctx: Pick<QueryCtx, "db">,
+  project: Doc<"projects">,
+): Promise<string | undefined> {
+  if (project.programId === undefined) return undefined;
+  return (await ctx.db.get(project.programId))?.startDate;
+}
+
+type MentorCtx = Pick<QueryCtx, "db"> & {
+  project: Doc<"projects">;
+  mentor: Doc<"mentors">;
+};
+
+async function viewsFor(ctx: MentorCtx) {
+  const [modules, programStart] = await Promise.all([
+    modulesForProject(ctx, ctx.project),
+    programStartOf(ctx, ctx.project),
+  ]);
+  return await trainingFor(ctx, ctx.mentor, modules, programStart);
+}
+
 export const myChecklist = mentorQuery({
   args: {},
   handler: async (ctx) => {
-    const [modules, completions] = await Promise.all([
-      modulesForProject(ctx, ctx.project),
-      ctx.db
-        .query("mentorOnboardingCompletions")
-        .withIndex("by_mentor", (q) => q.eq("mentorId", ctx.mentor._id))
-        .collect(),
-    ]);
-    const done = new Set(completions.map((c) => c.moduleId));
-    const visible = modulesForMentor(modules, done, ctx.mentor.mentorType);
+    const views = await viewsFor(ctx);
+    const required = views.filter((v) => v.required);
+    const next = views.find((v) => v.required && !v.done && !v.locked);
     return {
-      modules: visible.map((m) => ({
-        id: m._id,
-        title: m.title,
-        done: done.has(m._id),
-        hasCheck: (m.quiz?.length ?? 0) > 0,
-        isRecording: m.isRecording ?? false,
+      modules: views.map((v) => ({
+        id: v.module._id,
+        title: v.module.title,
+        done: v.done,
+        hasCheck: (v.module.quiz?.length ?? 0) > 0,
+        isRecording: v.module.isRecording ?? false,
+        kind: v.module.kind ?? "self_paced",
+        required: v.required,
+        estimatedMinutes: v.module.estimatedMinutes ?? null,
+        dueDate: v.dueDate,
+        overdue: v.overdue,
+        locked: v.locked,
+        blockedBy: v.blockedBy,
+        startsAt: v.module.live?.startsAt ?? null,
+        missing: v.missing,
+        homework: v.state.submission?.status ?? null,
       })),
-      done: visible.filter((m) => done.has(m._id)).length,
-      total: visible.length,
+      done: views.filter((v) => v.done).length,
+      total: views.length,
+      requiredDone: required.filter((v) => v.done).length,
+      requiredTotal: required.length,
+      overdueCount: views.filter((v) => v.overdue).length,
+      nextUpId: next?.module._id ?? null,
+      nextUpTitle: next?.module.title ?? null,
     };
   },
 });
 
-async function visibleModule(
-  ctx: Pick<QueryCtx, "db"> & {
-    project: Doc<"projects">;
-    mentor: Doc<"mentors">;
-  },
+/** A session this mentor may work on, or an error. Locked ones are refused. */
+async function workableSession(
+  ctx: MentorCtx,
   moduleId: Id<"mentorOnboardingModules">,
 ) {
-  const mod = await ctx.db.get(moduleId);
-  if (!mod || !moduleBelongsToProject(mod, ctx.project)) {
-    return null;
+  const found = (await viewsFor(ctx)).find((v) => v.module._id === moduleId);
+  if (!found || !moduleBelongsToProject(found.module, ctx.project)) {
+    throw new ConvexError("Module not found");
   }
-  const completion = await ctx.db
-    .query("mentorOnboardingCompletions")
-    .withIndex("by_mentor_and_module", (q) =>
-      q.eq("mentorId", ctx.mentor._id).eq("moduleId", moduleId),
-    )
-    .unique();
-  const visible =
-    modulesForMentor(
-      [mod],
-      new Set(completion ? [moduleId] : []),
-      ctx.mentor.mentorType,
-    ).length === 1;
-  return visible ? { mod, completion } : null;
+  if (found.locked) {
+    throw new ConvexError(
+      `Finish "${found.blockedBy ?? "the previous session"}" first`,
+    );
+  }
+  return found;
 }
 
 /** Module content for a mentor. Null when it isn't theirs to see. */
 export const getModule = mentorQuery({
   args: { moduleId: v.id("mentorOnboardingModules") },
   handler: async (ctx, { moduleId }) => {
-    const found = await visibleModule(ctx, moduleId);
-    if (!found) {
+    const view = (await viewsFor(ctx)).find((x) => x.module._id === moduleId);
+    if (!view || !moduleBelongsToProject(view.module, ctx.project)) {
       return null;
     }
-    const { mod, completion } = found;
+    const { module: mod, state } = view;
+    const best = bestResult(state);
+    const submission = state.submission;
+    const open = !view.locked;
     return {
       id: mod._id,
       title: mod.title,
-      body: mod.body ?? null,
-      videoUrl: mod.videoUrl ?? null,
+      locked: view.locked,
+      blockedBy: view.blockedBy,
+      kind: mod.kind ?? "self_paced",
+      required: view.required,
+      estimatedMinutes: mod.estimatedMinutes ?? null,
+      dueDate: view.dueDate,
+      overdue: view.overdue,
+      missing: view.missing,
+      body: open ? (mod.body ?? null) : null,
+      videoUrl: open ? (mod.videoUrl ?? null) : null,
       isRecording: mod.isRecording ?? false,
-      linkUrl: mod.linkUrl ?? null,
-      fileName: mod.fileName ?? null,
-      fileUrl: mod.fileStorageId
-        ? await ctx.storage.getUrl(mod.fileStorageId)
-        : null,
+      linkUrl: open ? (mod.linkUrl ?? null) : null,
+      fileName: open ? (mod.fileName ?? null) : null,
+      fileUrl:
+        open && mod.fileStorageId
+          ? await ctx.storage.getUrl(mod.fileStorageId)
+          : null,
+      resources: open ? (mod.resources ?? []) : [],
+      live: open ? (mod.live ?? null) : null,
       // Answers stay on the server until the mentor submits.
-      quiz: (mod.quiz ?? []).map((q) => ({
-        question: q.question,
-        options: q.options,
-      })),
-      completedAt: completion?.completedAt ?? null,
-      quizScore: completion?.quizScore ?? null,
-      quizTotal: completion?.quizTotal ?? null,
+      quiz: open
+        ? (mod.quiz ?? []).map((q, i) => {
+            const type = q.type ?? "single";
+            const shown =
+              type === "order"
+                ? presentationOrder(
+                    q.options.length,
+                    `${ctx.mentor._id}:${mod._id}:${i}`,
+                  )
+                : q.options.map((_, index) => index);
+            return {
+              question: q.question,
+              scenario: q.scenario ?? null,
+              type,
+              options: shown.map((index) => q.options[index] ?? ""),
+              optionIndexes: shown,
+            };
+          })
+        : [],
+      passMarkPercent: mod.passMarkPercent ?? null,
+      attempts: state.attempts.length,
+      assignment: open ? (mod.assignment ?? null) : null,
+      submission: submission
+        ? {
+            text: submission.text ?? null,
+            url: submission.url ?? null,
+            fileName: submission.fileName ?? null,
+            fileUrl: submission.storageId
+              ? await ctx.storage.getUrl(submission.storageId)
+              : null,
+            status: submission.status,
+            feedback: submission.feedback ?? null,
+            submittedAt: submission.submittedAt,
+          }
+        : null,
+      signOffStatement: open ? (mod.signOffStatement ?? null) : null,
+      signedOff: state.signoff
+        ? {
+            typedName: state.signoff.typedName,
+            signedAt: state.signoff.signedAt,
+          }
+        : null,
+      attendance: {
+        attended: state.attendance?.attended ?? false,
+        watchedRecording: state.attendance?.watchedRecordingAt !== undefined,
+      },
+      feedback: state.feedback
+        ? {
+            rating: state.feedback.rating,
+            comment: state.feedback.comment ?? null,
+          }
+        : null,
+      completedAt: state.completion?.completedAt ?? null,
+      quizScore: best?.score ?? null,
+      quizTotal: best?.total ?? null,
     };
   },
 });
@@ -327,53 +357,282 @@ export const markComplete = mentorMutation({
   args: { moduleId: v.id("mentorOnboardingModules") },
   returns: v.null(),
   handler: async (ctx, { moduleId }) => {
-    const found = await visibleModule(ctx, moduleId);
-    if (!found) {
-      throw new ConvexError("Module not found");
+    const found = await workableSession(ctx, moduleId);
+    if (found.done) return null;
+    if (found.missing.length > 0) {
+      throw new ConvexError(
+        `To finish this session, ${found.missing.join(", ")}`,
+      );
     }
-    if ((found.mod.quiz?.length ?? 0) > 0) {
-      throw new ConvexError("Submit the knowledge check to finish this module");
-    }
-    if (!found.completion) {
-      await ctx.db.insert("mentorOnboardingCompletions", {
-        projectId: ctx.project._id,
-        moduleId,
-        mentorId: ctx.mentor._id,
-        completedAt: Date.now(),
-      });
-    }
+    await ctx.db.insert("mentorOnboardingCompletions", {
+      projectId: ctx.project._id,
+      moduleId,
+      mentorId: ctx.mentor._id,
+      completedAt: Date.now(),
+    });
     return null;
   },
 });
 
+const checkResultValidator = v.object({
+  score: v.number(),
+  total: v.number(),
+  passed: v.boolean(),
+  completed: v.boolean(),
+  results: v.array(
+    v.object({ correct: v.boolean(), explanation: v.optional(v.string()) }),
+  ),
+  // The right answers, shown only once the check is passed.
+  answerKey: v.optional(v.array(quizAnswerValidator)),
+});
+
+function checkAnswers(quiz: QuizQuestion[], answers: QuizAnswer[]) {
+  quiz.forEach((q, i) => {
+    const answer = answers[i];
+    const type = q.type ?? "single";
+    const valid =
+      type === "single"
+        ? typeof answer === "number" &&
+          Number.isInteger(answer) &&
+          answer >= 0 &&
+          answer < q.options.length
+        : Array.isArray(answer) &&
+          answer.every(
+            (n) => Number.isInteger(n) && n >= 0 && n < q.options.length,
+          ) &&
+          new Set(answer).size === answer.length &&
+          (type === "multi"
+            ? answer.length > 0
+            : answer.length === q.options.length);
+    if (!valid) {
+      throw new ConvexError(
+        type === "order"
+          ? `Put every item in order (question ${i + 1})`
+          : `Answer every question (question ${i + 1})`,
+      );
+    }
+  });
+}
+
 export const submitCheck = mentorMutation({
   args: {
     moduleId: v.id("mentorOnboardingModules"),
-    answers: v.array(v.number()),
+    answers: v.array(quizAnswerValidator),
   },
-  returns: v.object({ score: v.number(), total: v.number() }),
+  returns: checkResultValidator,
   handler: async (ctx, { moduleId, answers }) => {
-    const found = await visibleModule(ctx, moduleId);
-    const quiz = found?.mod.quiz ?? [];
-    if (!found || quiz.length === 0) {
+    const found = await workableSession(ctx, moduleId);
+    const quiz = found.module.quiz ?? [];
+    if (quiz.length === 0) {
       throw new ConvexError("This module has no knowledge check");
     }
     if (answers.length !== quiz.length) {
       throw new ConvexError("Answer every question");
     }
-    const score = quiz.filter((q, i) => answers[i] === q.correctIndex).length;
-    const result = { quizScore: score, quizTotal: quiz.length };
-    if (found.completion) {
-      await ctx.db.patch(found.completion._id, result);
+    checkAnswers(quiz, answers);
+
+    const { score, total, results } = scoreQuiz(quiz, answers);
+    const passed = quizPassed(score, total, found.module.passMarkPercent);
+    await ctx.db.insert("mentorQuizAttempts", {
+      projectId: ctx.project._id,
+      moduleId,
+      mentorId: ctx.mentor._id,
+      score,
+      total,
+      passed,
+      missed: results.flatMap((ok, i) => (ok ? [] : [i])),
+      attemptedAt: Date.now(),
+    });
+    const completed = await finalizeIfReady(ctx, ctx.mentor, found.module);
+    return {
+      score,
+      total,
+      passed,
+      completed,
+      results: quiz.map((q, i) => ({
+        correct: results[i] ?? false,
+        ...(q.explanation ? { explanation: q.explanation } : {}),
+      })),
+      ...(passed ? { answerKey: quiz.map(answerKeyOf) } : {}),
+    };
+  },
+});
+
+function answerKeyOf(q: QuizQuestion): QuizAnswer {
+  switch (q.type ?? "single") {
+    case "single":
+      return q.correctIndex;
+    case "multi":
+      return q.correctIndexes ?? [q.correctIndex];
+    case "order":
+      return q.correctOrder ?? [];
+  }
+}
+
+const MAX_HOMEWORK_TEXT = 10_000;
+
+export const generateSubmissionUploadUrl = mentorMutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => await ctx.storage.generateUploadUrl(),
+});
+
+export const submitHomework = mentorMutation({
+  args: {
+    moduleId: v.id("mentorOnboardingModules"),
+    text: v.optional(v.string()),
+    url: v.optional(v.string()),
+    storageId: v.optional(v.id("_storage")),
+    fileName: v.optional(v.string()),
+  },
+  returns: v.object({ completed: v.boolean() }),
+  handler: async (ctx, { moduleId, text, url, storageId, fileName }) => {
+    const found = await workableSession(ctx, moduleId);
+    const assignment = found.module.assignment;
+    if (!assignment) {
+      throw new ConvexError("This session has no homework");
+    }
+    const fields: {
+      text?: string;
+      url?: string;
+      storageId?: Id<"_storage">;
+      fileName?: string;
+    } = {};
+    if (assignment.kind === "text") {
+      const written = text?.trim() ?? "";
+      if (written === "") {
+        throw new ConvexError("Write your answer before submitting");
+      }
+      if (written.length > MAX_HOMEWORK_TEXT) {
+        throw new ConvexError("Your answer is too long");
+      }
+      fields.text = written;
+    } else if (assignment.kind === "link") {
+      if (!url?.trim()) {
+        throw new ConvexError("Add a link to submit");
+      }
+      fields.url = assertWebUrl(url, "Link");
     } else {
-      await ctx.db.insert("mentorOnboardingCompletions", {
+      if (!storageId) {
+        throw new ConvexError("Attach a file to submit");
+      }
+      if (!(await ctx.db.system.get(storageId))) {
+        throw new ConvexError("That file did not upload");
+      }
+      fields.storageId = storageId;
+      const label = fileName?.trim();
+      fields.fileName = label === undefined || label === "" ? "File" : label;
+    }
+
+    const existing = found.state.submission;
+    const record = {
+      text: fields.text,
+      url: fields.url,
+      storageId: fields.storageId,
+      fileName: fields.fileName,
+      submittedAt: Date.now(),
+      status: "submitted" as const,
+      feedback: undefined,
+      reviewedAt: undefined,
+    };
+    if (existing) {
+      if (existing.storageId && existing.storageId !== fields.storageId) {
+        await ctx.storage.delete(existing.storageId);
+      }
+      await ctx.db.patch(existing._id, record);
+    } else {
+      await ctx.db.insert("mentorOnboardingSubmissions", {
         projectId: ctx.project._id,
         moduleId,
         mentorId: ctx.mentor._id,
-        completedAt: Date.now(),
-        ...result,
+        ...record,
       });
     }
-    return { score, total: quiz.length };
+    return { completed: await finalizeIfReady(ctx, ctx.mentor, found.module) };
+  },
+});
+
+export const signOff = mentorMutation({
+  args: { moduleId: v.id("mentorOnboardingModules"), typedName: v.string() },
+  returns: v.object({ completed: v.boolean() }),
+  handler: async (ctx, { moduleId, typedName }) => {
+    const found = await workableSession(ctx, moduleId);
+    const statement = found.module.signOffStatement;
+    if (!statement) {
+      throw new ConvexError("There is nothing to sign in this session");
+    }
+    const name = requireText(typedName, "Name", 100);
+    const record = { typedName: name, statement, signedAt: Date.now() };
+    if (found.state.signoff) {
+      await ctx.db.patch(found.state.signoff._id, record);
+    } else {
+      await ctx.db.insert("mentorOnboardingSignoffs", {
+        projectId: ctx.project._id,
+        moduleId,
+        mentorId: ctx.mentor._id,
+        ...record,
+      });
+    }
+    return { completed: await finalizeIfReady(ctx, ctx.mentor, found.module) };
+  },
+});
+
+/** "I watched the recording" stands in for attending the live session. */
+export const markRecordingWatched = mentorMutation({
+  args: { moduleId: v.id("mentorOnboardingModules") },
+  returns: v.object({ completed: v.boolean() }),
+  handler: async (ctx, { moduleId }) => {
+    const found = await workableSession(ctx, moduleId);
+    if (!found.module.videoUrl || !found.module.isRecording) {
+      throw new ConvexError("There is no recording for this session");
+    }
+    const existing = found.state.attendance;
+    if (existing) {
+      await ctx.db.patch(existing._id, { watchedRecordingAt: Date.now() });
+    } else {
+      await ctx.db.insert("mentorSessionAttendance", {
+        projectId: ctx.project._id,
+        moduleId,
+        mentorId: ctx.mentor._id,
+        attended: false,
+        watchedRecordingAt: Date.now(),
+      });
+    }
+    return { completed: await finalizeIfReady(ctx, ctx.mentor, found.module) };
+  },
+});
+
+export const submitFeedback = mentorMutation({
+  args: {
+    moduleId: v.id("mentorOnboardingModules"),
+    rating: v.number(),
+    comment: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { moduleId, rating, comment }) => {
+    const found = await workableSession(ctx, moduleId);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new ConvexError("Rating is 1 to 5");
+    }
+    const text = comment?.trim();
+    if (text && text.length > 2000) {
+      throw new ConvexError("Comment is too long");
+    }
+    const record = {
+      rating,
+      comment: text === "" ? undefined : text,
+      updatedAt: Date.now(),
+    };
+    if (found.state.feedback) {
+      await ctx.db.patch(found.state.feedback._id, record);
+    } else {
+      await ctx.db.insert("mentorTrainingFeedback", {
+        projectId: ctx.project._id,
+        moduleId,
+        mentorId: ctx.mentor._id,
+        ...record,
+      });
+    }
+    return null;
   },
 });

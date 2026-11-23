@@ -466,7 +466,7 @@ describe("mentors see their program's library", () => {
         moduleId,
         answers: [1],
       }),
-    ).toEqual({ score: 1, total: 1 });
+    ).toMatchObject({ score: 1, total: 1 });
   });
 
   it("shows the team's mentor list and progress against the program's modules", async () => {

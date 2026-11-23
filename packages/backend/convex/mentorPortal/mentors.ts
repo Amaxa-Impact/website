@@ -13,7 +13,7 @@ import {
   mentorMutation,
   requireText,
 } from "./access";
-import { modulesForMentor, modulesForProject } from "./onboarding";
+import { modulesForMentor, modulesForProject } from "./trainingModules";
 import { mentorTypeValidator } from "./validators";
 
 const INVITE_DAYS = 7;

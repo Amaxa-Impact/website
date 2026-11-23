@@ -449,7 +449,7 @@ describe("onboarding", () => {
         moduleId,
         answers: [1, 1],
       }),
-    ).toEqual({ score: 1, total: 2 });
+    ).toMatchObject({ score: 1, total: 2 });
     const progress = await lead.query(P.onboarding.mentorProgress, {
       projectId,
       mentorId: maya.id,
@@ -529,7 +529,7 @@ describe("onboarding", () => {
           moduleId,
           answers: [1],
         }),
-      ).toEqual({ score: 1, total: 1 });
+      ).toMatchObject({ score: 1, total: 1 });
     });
 
     it("says which question is wrong and why", async () => {

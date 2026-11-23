@@ -171,7 +171,10 @@ describe("cleanQuiz", () => {
       /Question 1 needs some text/,
     );
     const q = { question: "Q", options: ["a", "b"], correctIndex: 0 };
-    fails(() => cleanQuiz(Array(6).fill(q)), /up to 5 questions/);
+    fails(
+      () => cleanQuiz(Array.from({ length: 6 }, () => q)),
+      /up to 5 questions/,
+    );
   });
 
   it("multi-select keeps every correct answer through blank removal", () => {
@@ -237,7 +240,7 @@ describe("cleanQuiz", () => {
           {
             question: "Q",
             type: "order",
-            options: Array(7).fill("x"),
+            options: Array.from({ length: 7 }, () => "x"),
             correctIndex: 0,
           },
         ]),
@@ -246,7 +249,7 @@ describe("cleanQuiz", () => {
   });
 
   it("keeps an explanation and a scenario, trimmed, and drops them when blank", () => {
-    const [q] = cleanQuiz([
+    const q = cleanQuiz([
       {
         question: "Q",
         options: ["a", "b"],
@@ -254,7 +257,7 @@ describe("cleanQuiz", () => {
         explanation: " Because ",
         scenario: "  ",
       },
-    ])!;
+    ])?.[0];
     expect(q).toEqual({
       question: "Q",
       options: ["a", "b"],
@@ -264,7 +267,7 @@ describe("cleanQuiz", () => {
   });
 
   it("a single question never keeps leftover multi or order fields", () => {
-    const [q] = cleanQuiz([
+    const q = cleanQuiz([
       {
         question: "Q",
         type: "single",
@@ -273,7 +276,7 @@ describe("cleanQuiz", () => {
         correctIndexes: [0, 1],
         correctOrder: [1, 0],
       },
-    ])!;
+    ])?.[0];
     expect(q).toEqual({
       question: "Q",
       type: "single",

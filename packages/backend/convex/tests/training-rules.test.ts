@@ -5,6 +5,7 @@ import {
   addDays,
   cohortStarted,
   dueDateFor,
+  hasRequirements,
   isCorrect,
   isOverdue,
   lockedSessions,
@@ -298,5 +299,66 @@ describe("presentationOrder", () => {
 
   it("one item is left alone", () => {
     expect(presentationOrder(1, "x")).toEqual([0]);
+  });
+});
+
+describe("policies as a requirement", () => {
+  const plain = {
+    hasQuiz: false,
+    needsHomework: false,
+    needsSignOff: false,
+    isLive: false,
+    hasRecording: false,
+  };
+  const done = {
+    homeworkSubmitted: false,
+    signedOff: false,
+    attended: false,
+    watchedRecording: false,
+  };
+
+  it("names each policy still to acknowledge", () => {
+    expect(
+      missingRequirements(
+        { ...plain, hasPolicies: true },
+        { ...done, pendingPolicies: ["Safeguarding", "Data"] },
+      ),
+    ).toEqual([
+      "acknowledge the Safeguarding policy",
+      "acknowledge the Data policy",
+    ]);
+  });
+
+  it("nothing is missing once they are all acknowledged", () => {
+    expect(
+      missingRequirements(
+        { ...plain, hasPolicies: true },
+        { ...done, pendingPolicies: [] },
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("hasRequirements", () => {
+  const plain = {
+    hasQuiz: false,
+    needsHomework: false,
+    needsSignOff: false,
+    isLive: false,
+    hasRecording: false,
+  };
+
+  it("a plain reading session asks for nothing, so the mentor marks it done", () => {
+    expect(hasRequirements(plain)).toBe(false);
+  });
+
+  it.each([
+    ["a check", { hasQuiz: true }],
+    ["homework", { needsHomework: true }],
+    ["a sign-off", { needsSignOff: true }],
+    ["a live session", { isLive: true }],
+    ["policies", { hasPolicies: true }],
+  ])("%s counts as something to do", (_name, extra) => {
+    expect(hasRequirements({ ...plain, ...extra })).toBe(true);
   });
 });

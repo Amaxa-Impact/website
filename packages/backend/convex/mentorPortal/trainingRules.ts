@@ -138,6 +138,8 @@ export interface SessionRequirements {
   needsSignOff: boolean;
   isLive: boolean;
   hasRecording: boolean;
+  /** Policies are attached to the session. */
+  hasPolicies?: boolean;
 }
 
 export interface SessionProgress {
@@ -147,6 +149,8 @@ export interface SessionProgress {
   signedOff: boolean;
   attended: boolean;
   watchedRecording: boolean;
+  /** Titles of attached policies not yet acknowledged at their current version. */
+  pendingPolicies?: string[];
 }
 
 /** What a session still needs, in words. Empty means it can be completed. */
@@ -189,29 +193,51 @@ export function missingRequirements(
         : "attend the live session",
     );
   }
+  for (const title of progress.pendingPolicies ?? []) {
+    missing.push(`acknowledge the ${title} policy`);
+  }
   return missing;
 }
 
+/** Whether a session asks for anything beyond reading it. */
+export function hasRequirements(req: SessionRequirements): boolean {
+  return (
+    req.hasQuiz ||
+    req.needsHomework ||
+    req.needsSignOff ||
+    req.isLive ||
+    req.hasPolicies === true
+  );
+}
+
 /**
- * The sessions locked behind an earlier one. A session with "finish the previous
- * one first" is locked until the nearest earlier REQUIRED session is complete.
- * `ordered` is the mentor's sessions in display order.
+ * The sessions locked behind an earlier one, and what each is waiting for. A
+ * session with "finish the previous one first" is locked until the first
+ * earlier REQUIRED session is complete. `ordered` is the mentor's sessions in
+ * display order. The map goes from a locked session's id to its blocker's id.
  */
-export function lockedSessions(
+export function lockBlockers(
   ordered: { id: string; requiresPrevious?: boolean; required?: boolean }[],
   completed: Set<string>,
-): Set<string> {
-  const locked = new Set<string>();
-  let blocker: string | null = null; // nearest earlier required session not done
+): Map<string, string> {
+  const locked = new Map<string, string>();
+  let blocker: string | null = null; // first earlier required session not done
   for (const session of ordered) {
     if (session.requiresPrevious && blocker !== null) {
-      locked.add(session.id);
+      locked.set(session.id, blocker);
     }
     if ((session.required ?? true) && !completed.has(session.id)) {
       blocker ??= session.id;
     }
   }
   return locked;
+}
+
+export function lockedSessions(
+  ordered: { id: string; requiresPrevious?: boolean; required?: boolean }[],
+  completed: Set<string>,
+): Set<string> {
+  return new Set(lockBlockers(ordered, completed).keys());
 }
 
 function hashSeed(seed: string): number {
@@ -245,7 +271,8 @@ export function presentationOrder(count: number, seed: string): number[] {
     [order[i], order[j]] = [order[j], order[i]];
   }
   if (order.every((value, i) => value === i)) {
-    order.push(order.shift()!);
+    const first = order.shift();
+    if (first !== undefined) order.push(first);
   }
   return order;
 }

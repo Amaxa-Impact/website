@@ -44,6 +44,8 @@ import type * as mentorPortal_schedule from "../mentorPortal/schedule.js";
 import type * as mentorPortal_settings from "../mentorPortal/settings.js";
 import type * as mentorPortal_trainingFields from "../mentorPortal/trainingFields.js";
 import type * as mentorPortal_trainingHub from "../mentorPortal/trainingHub.js";
+import type * as mentorPortal_trainingModules from "../mentorPortal/trainingModules.js";
+import type * as mentorPortal_trainingProgress from "../mentorPortal/trainingProgress.js";
 import type * as mentorPortal_trainingRules from "../mentorPortal/trainingRules.js";
 import type * as mentorPortal_validators from "../mentorPortal/validators.js";
 import type * as migrations from "../migrations.js";
@@ -112,6 +114,8 @@ declare const fullApi: ApiFromModules<{
   "mentorPortal/settings": typeof mentorPortal_settings;
   "mentorPortal/trainingFields": typeof mentorPortal_trainingFields;
   "mentorPortal/trainingHub": typeof mentorPortal_trainingHub;
+  "mentorPortal/trainingModules": typeof mentorPortal_trainingModules;
+  "mentorPortal/trainingProgress": typeof mentorPortal_trainingProgress;
   "mentorPortal/trainingRules": typeof mentorPortal_trainingRules;
   "mentorPortal/validators": typeof mentorPortal_validators;
   migrations: typeof migrations;

@@ -16,7 +16,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function trimmed(value: string | undefined): string | undefined {
   const text = value?.trim();
-  return text ? text : undefined;
+  return text === "" ? undefined : text;
 }
 
 export interface LiveInput {
