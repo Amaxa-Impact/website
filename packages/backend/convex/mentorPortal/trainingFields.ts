@@ -66,7 +66,7 @@ export function cleanResources(
 
 function isRealDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false;
-  const [y, m, d] = value.split("-").map(Number);
+  const [y, m, d] = value.split("-").map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d));
   return (
     date.getUTCFullYear() === y &&
@@ -194,8 +194,9 @@ export function cleanQuiz(
         ...extras,
       };
     }
+    const first = correct.at(0);
     if (type === "multi") {
-      if (correct.length < 2) {
+      if (first === undefined || correct.length < 2) {
         throw new ConvexError(
           `Question ${number} needs at least 2 correct answers`,
         );
@@ -209,19 +210,19 @@ export function cleanQuiz(
         question,
         ...base,
         options,
-        correctIndex: correct[0],
+        correctIndex: first,
         correctIndexes: correct,
         ...extras,
       };
     }
-    if (correct.length === 0) {
+    if (first === undefined) {
       throw new ConvexError(`Question ${number} needs a correct answer`);
     }
     return {
       question,
       ...base,
       options,
-      correctIndex: correct[0],
+      correctIndex: first,
       ...extras,
     };
   });

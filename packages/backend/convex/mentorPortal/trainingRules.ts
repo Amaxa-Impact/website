@@ -23,7 +23,7 @@ export type QuizAnswer = number | number[];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function addDays(isoDate: string, days: number): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
+  const [y, m, d] = isoDate.split("-").map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d));
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
@@ -266,13 +266,14 @@ export function presentationOrder(count: number, seed: string): number[] {
     state >>>= 0;
     return state;
   };
-  for (let i = count - 1; i > 0; i--) {
-    const j = next() % (i + 1);
-    [order[i], order[j]] = [order[j], order[i]];
+  const pool = [...order];
+  const shuffled: number[] = [];
+  while (pool.length > 0) {
+    shuffled.push(...pool.splice(next() % pool.length, 1));
   }
-  if (order.every((value, i) => value === i)) {
-    const first = order.shift();
-    if (first !== undefined) order.push(first);
+  if (shuffled.every((value, i) => value === i)) {
+    const first = shuffled.shift();
+    if (first !== undefined) shuffled.push(first);
   }
-  return order;
+  return shuffled;
 }
