@@ -8,6 +8,7 @@ import { useQuery } from "convex/react";
 import {
   ArrowLeft,
   FolderKanban,
+  GraduationCap,
   Home,
   LayoutList,
   LayoutTemplate,
@@ -120,6 +121,14 @@ export function OrganizationSidebar() {
               icon={<Home />}
               active={pathname === homeUrl}
             />
+            {inProgram && (
+              <NavLink
+                href={`${homeUrl}/training`}
+                label="Training Hub"
+                icon={<GraduationCap />}
+                active={pathname.startsWith(`${homeUrl}/training`)}
+              />
+            )}
           </SidebarMenu>
         </SidebarGroup>
 

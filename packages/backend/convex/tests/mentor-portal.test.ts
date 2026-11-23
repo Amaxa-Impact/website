@@ -21,7 +21,7 @@ const TODAY = "2026-11-09";
 
 async function setup() {
   const t = convexTest(schema, modules);
-  const { projectId, otherProjectId, workspaceId } = await t.run(
+  const { projectId, otherProjectId, workspaceId, programId } = await t.run(
     async (ctx) => {
       const workspaceId = await ctx.db.insert("workspaces", {
         name: "Org",
@@ -30,13 +30,31 @@ async function setup() {
         createdAt: 0,
       });
       const project = { description: "", workspaceId };
+      // Training belongs to the team's program; the other team is in another.
+      const program = (name: string) =>
+        ctx.db.insert("programs", {
+          workspaceId,
+          name,
+          status: "active",
+          createdBy: "lead",
+          createdAt: 0,
+        });
+      const programId = await program("Program");
+      const otherProgramId = await program("Other program");
       const projectId = await ctx.db.insert("projects", {
         name: "Cohort",
+        programId,
         ...project,
       });
       const otherProjectId = await ctx.db.insert("projects", {
         name: "Other",
+        programId: otherProgramId,
         ...project,
+      });
+      await ctx.db.insert("workspaceToUser", {
+        workspaceId,
+        userId: "org_admin",
+        role: "admin",
       });
       await ctx.db.insert("userToProject", {
         workspaceId,
@@ -44,12 +62,14 @@ async function setup() {
         projectId,
         role: "coach",
       });
-      return { projectId, otherProjectId, workspaceId };
+      return { projectId, otherProjectId, workspaceId, programId };
     },
   );
   const as = (subject: string) =>
     t.withIdentity({ subject, email: `${subject}@x.org` });
   const lead = as("lead");
+  // Training is edited in the Training Hub, by an organization admin.
+  const orgAdmin = as("org_admin");
 
   const addMentor = async (
     name: string,
@@ -111,9 +131,11 @@ async function setup() {
     t,
     as,
     lead,
+    orgAdmin,
     projectId,
     otherProjectId,
     workspaceId,
+    programId,
     addMentor,
     addGuide,
     addPeople,
@@ -318,8 +340,8 @@ describe("onboarding", () => {
       tracks: ("soft_skills" | "technical")[],
       extra = {},
     ) =>
-      ctx.lead.mutation(P.onboarding.save, {
-        projectId: ctx.projectId,
+      ctx.orgAdmin.mutation(P.trainingHub.saveModule, {
+        programId: ctx.programId,
         title,
         tracks,
         body: "text",
@@ -349,7 +371,8 @@ describe("onboarding", () => {
   });
 
   it("tracks progress for the admin, and retiring keeps history", async () => {
-    const { lead, projectId, addMentor, save } = await modulesSetup();
+    const { lead, orgAdmin, programId, projectId, addMentor, save } =
+      await modulesSetup();
     const m1 = await save("One", ["soft_skills"]);
     await save("Two", ["soft_skills"]);
     const maya = await addMentor("maya", "soft_skills");
@@ -372,8 +395,8 @@ describe("onboarding", () => {
       done: 0,
     });
 
-    await lead.mutation(P.onboarding.setRetired, {
-      projectId,
+    await orgAdmin.mutation(P.trainingHub.setModuleRetired, {
+      programId,
       moduleId: m1,
       retired: true,
     });
@@ -392,11 +415,15 @@ describe("onboarding", () => {
   });
 
   it("reorders", async () => {
-    const { lead, projectId, addMentor, save } = await modulesSetup();
+    const { orgAdmin, programId, projectId, addMentor, save } =
+      await modulesSetup();
     const a = await save("A", ["technical"]);
     const b = await save("B", ["technical"]);
     const maya = await addMentor("maya", "technical");
-    await lead.mutation(P.onboarding.reorder, { projectId, moduleIds: [b, a] });
+    await orgAdmin.mutation(P.trainingHub.reorderModules, {
+      programId,
+      moduleIds: [b, a],
+    });
     const { modules: list } = await maya.api.query(P.onboarding.myChecklist, {
       projectId,
     });
@@ -441,9 +468,11 @@ describe("onboarding", () => {
     async function savedQuiz(
       quiz: { question: string; options: string[]; correctIndex: number }[],
     ) {
-      const { lead, projectId, save } = await modulesSetup();
+      const { orgAdmin, programId, save } = await modulesSetup();
       const moduleId = await save("Quiz", ["soft_skills"], { quiz });
-      const stored = await lead.query(P.onboarding.listAdmin, { projectId });
+      const stored = await orgAdmin.query(P.trainingHub.listModules, {
+        programId,
+      });
       return stored.find((m) => m._id === moduleId)?.quiz;
     }
 

@@ -528,7 +528,11 @@ export default defineSchema({
   }).index("by_project", ["projectId"]),
 
   mentorOnboardingModules: defineTable({
-    projectId: v.id("projects"),
+    // Training belongs to a program and is shared by all its teams' mentors
+    // (see the Training Hub). `projectId` is only set on modules saved on a team
+    // before that, and is kept for the record after they move.
+    programId: v.optional(v.id("programs")),
+    projectId: v.optional(v.id("projects")),
     title: v.string(),
     order: v.number(),
     tracks: v.array(trackValidator),
@@ -540,7 +544,9 @@ export default defineSchema({
     fileName: v.optional(v.string()),
     quiz: v.optional(v.array(quizQuestionValidator)),
     retiredAt: v.optional(v.number()),
-  }).index("by_project", ["projectId"]),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_program", ["programId"]),
 
   mentorOnboardingCompletions: defineTable({
     projectId: v.id("projects"),

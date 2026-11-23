@@ -26,7 +26,6 @@ const ADMIN_LINKS = [
   { label: "Mentees", path: "/admin/people" },
   { label: "Assignments", path: "/admin/assignments" },
   { label: "Guides", path: "/admin/guides" },
-  { label: "Training", path: "/admin/onboarding" },
   { label: "Check-ins", path: "/admin/check-ins" },
   { label: "Settings", path: "/admin/settings" },
   { label: "History", path: "/admin/history" },

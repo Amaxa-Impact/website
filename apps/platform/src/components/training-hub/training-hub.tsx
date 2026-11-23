@@ -1,6 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import {
+  Choice,
+  EmptyState,
+  notify,
+  PageHeader,
+  TRACK_LABELS,
+  uploadFile,
+} from "@/components/mentor-portal/shared";
 import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
 import { useMutation, useQuery } from "convex/react";
 
@@ -15,27 +23,24 @@ import { Label } from "@amaxa/ui/label";
 import { Skeleton } from "@amaxa/ui/skeleton";
 import { Textarea } from "@amaxa/ui/textarea";
 
-import {
-  Choice,
-  EmptyState,
-  notify,
-  PageHeader,
-  TRACK_LABELS,
-  uploadFile,
-  usePortal,
-} from "../shared";
-
 type Module = Doc<"mentorOnboardingModules">;
 type Track = Module["tracks"][number];
 type Quiz = NonNullable<Module["quiz"]>;
 
 const MAX_QUIZ = 5;
 
-function Editor({ module, onDone }: { module?: Module; onDone: () => void }) {
-  const { projectId } = usePortal();
-  const save = useMutation(api.mentorPortal.onboarding.save);
+function Editor({
+  programId,
+  module,
+  onDone,
+}: {
+  programId: Id<"programs">;
+  module?: Module;
+  onDone: () => void;
+}) {
+  const save = useMutation(api.mentorPortal.trainingHub.saveModule);
   const generateUploadUrl = useMutation(
-    api.mentorPortal.onboarding.generateUploadUrl,
+    api.mentorPortal.trainingHub.generateUploadUrl,
   );
   const [title, setTitle] = useState(module?.title ?? "");
   const [tracks, setTracks] = useState<Track[]>(
@@ -69,7 +74,7 @@ function Editor({ module, onDone }: { module?: Module; onDone: () => void }) {
             setBusy(true);
             void notify(
               save({
-                projectId,
+                programId,
                 ...(module ? { moduleId: module._id } : {}),
                 title,
                 tracks,
@@ -184,7 +189,7 @@ function Editor({ module, onDone }: { module?: Module; onDone: () => void }) {
                   setBusy(true);
                   void notify(
                     uploadFile(chosen, () =>
-                      generateUploadUrl({ projectId }),
+                      generateUploadUrl({ programId }),
                     ).then((id) => setFile({ id, name: chosen.name })),
                   ).then(() => setBusy(false));
                 }}
@@ -271,13 +276,17 @@ function Editor({ module, onDone }: { module?: Module; onDone: () => void }) {
   );
 }
 
-export function AdminTraining() {
-  const { projectId } = usePortal();
-  const modules = useQuery(api.mentorPortal.onboarding.listAdmin, {
-    projectId,
+/**
+ * A program's training library: what its mentors complete before their first
+ * session. Shared by every team in the program; mentors work through it in
+ * their team's mentor portal.
+ */
+export function TrainingHub({ programId }: { programId: Id<"programs"> }) {
+  const modules = useQuery(api.mentorPortal.trainingHub.listModules, {
+    programId,
   });
-  const reorder = useMutation(api.mentorPortal.onboarding.reorder);
-  const setRetired = useMutation(api.mentorPortal.onboarding.setRetired);
+  const reorder = useMutation(api.mentorPortal.trainingHub.reorderModules);
+  const setRetired = useMutation(api.mentorPortal.trainingHub.setModuleRetired);
   const [editing, setEditing] = useState<
     Id<"mentorOnboardingModules"> | "new" | null
   >(null);
@@ -292,14 +301,14 @@ export function AdminTraining() {
     const [id] = ids.splice(index, 1);
     if (!id) return;
     ids.splice(index + delta, 0, id);
-    void notify(reorder({ projectId, moduleIds: ids }));
+    void notify(reorder({ programId, moduleIds: ids }));
   };
 
   return (
     <>
       <PageHeader
-        title="Onboarding training"
-        description="What mentors complete before their first session."
+        title="Training Hub"
+        description="What mentors complete before their first session. Shared by every team in this program."
         action={
           editing === null && (
             <Button onClick={() => setEditing("new")} type="button">
@@ -311,6 +320,7 @@ export function AdminTraining() {
       {editing !== null && (
         <Editor
           key={editing}
+          programId={programId}
           onDone={() => setEditing(null)}
           {...(current ? { module: current } : {})}
         />
@@ -363,7 +373,7 @@ export function AdminTraining() {
                 onClick={() =>
                   void notify(
                     setRetired({
-                      projectId,
+                      programId,
                       moduleId: m._id,
                       retired: !m.retiredAt,
                     }),

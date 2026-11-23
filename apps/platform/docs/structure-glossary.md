@@ -188,3 +188,22 @@ top-level records into programs inside it, and moves their teams, people,
 templates and invitations along. It marks the old records deleted instead of
 erasing them, and re-running it is safe. It has been run on the dev deployment
 only.
+
+## Training Hub
+
+Mentor training lives with the **program**, not with each team. A program page
+has a **Training Hub** (`/{org}/program/{id}/training`, under Home in the
+sidebar) where organization admins write the program's training modules once:
+text, video, file or link, plus an optional knowledge check. Every team in the
+program shares them.
+
+- Mentors still complete the training in their **team's** mentor portal
+  (Onboarding), and their progress stays per mentor. The team's mentor portal no
+  longer has a Training tab; the old `/team/{id}/mentor-portal/admin/onboarding`
+  address redirects to the Training Hub.
+- Only organization admins (and super admins) edit the library. Team coaches
+  manage their mentors, assignments and sessions but not the shared training.
+- `mentorOnboardingModules.programId` holds the owner. A team that has no program
+  keeps using modules saved on the team itself, and modules saved on a team before
+  this change still show to that team until `migrations:moveTrainingToPrograms`
+  (dry run first, safe to repeat) hands them to the team's program.

@@ -51,12 +51,25 @@ vi.mock("@amaxa/ui/sidebar", () => {
     SidebarGroupLabel: Pass,
     SidebarHeader: Pass,
     SidebarMenu: Pass,
-    SidebarMenuButton: Pass,
+    SidebarMenuButton: ({
+      children,
+      isActive,
+    }: {
+      children?: React.ReactNode;
+      isActive?: boolean;
+    }) => <div data-active={String(Boolean(isActive))}>{children}</div>,
     SidebarMenuItem: Pass,
     SidebarRail: () => null,
     SidebarSeparator: () => null,
   };
 });
+
+/** Whether the sidebar item with this label is highlighted as the current page. */
+const isActive = (name: string) =>
+  screen
+    .getByRole("link", { name })
+    .querySelector("[data-active]")
+    ?.getAttribute("data-active") === "true";
 
 const hrefOf = (name: string) =>
   screen.getByRole("link", { name }).getAttribute("href");
@@ -91,6 +104,26 @@ describe("sidebar on a program's page", () => {
     render(<OrganizationSidebar />);
     expect(screen.getByText("Program")).toBeTruthy();
     expect(hrefOf("Home")).toBe("/amaxa/program/p1");
+  });
+
+  it("has a Training Hub for the program, right under Home", () => {
+    render(<OrganizationSidebar />);
+    expect(hrefOf("Training Hub")).toBe("/amaxa/program/p1/training");
+    const labels = screen.getAllByRole("link").map((a) => a.textContent);
+    expect(labels.indexOf("Training Hub")).toBe(labels.indexOf("Home") + 1);
+  });
+
+  it("highlights Home on the program's page, and the Training Hub on its own", () => {
+    render(<OrganizationSidebar />);
+    expect(isActive("Home")).toBe(true);
+    expect(isActive("Training Hub")).toBe(false);
+  });
+
+  it("highlights only the Training Hub when you are on it", () => {
+    state.pathname = "/amaxa/program/p1/training";
+    render(<OrganizationSidebar />);
+    expect(isActive("Training Hub")).toBe(true);
+    expect(isActive("Home")).toBe(false);
   });
 
   it("lists this program's teams, not the person's other teams", () => {
@@ -148,6 +181,11 @@ describe("sidebar on an organization's page (for people who are only on teams)",
     expect(hrefOf("My team")).toBe("/amaxa/team/t9");
     expect(screen.queryByRole("link", { name: "Elsewhere" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Orca Fundraiser" })).toBeNull();
+  });
+
+  it("has no Training Hub outside a program", () => {
+    render(<OrganizationSidebar />);
+    expect(screen.queryByRole("link", { name: "Training Hub" })).toBeNull();
   });
 
   it("still starts with the back arrow", () => {

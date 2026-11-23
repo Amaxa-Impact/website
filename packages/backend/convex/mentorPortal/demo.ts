@@ -143,11 +143,13 @@ export const seed = internalMutation({
         tracks: ["technical"] as const,
       },
     ];
+    const demoProgramId = (await ctx.db.get(projectId))?.programId;
     const moduleIds = [];
     for (const [index, row] of moduleRows.entries()) {
       moduleIds.push(
         await ctx.db.insert("mentorOnboardingModules", {
-          projectId,
+          // Training belongs to the team's program when it has one.
+          ...(demoProgramId ? { programId: demoProgramId } : { projectId }),
           order: index + 1,
           ...row,
           tracks: [...row.tracks],

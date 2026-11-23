@@ -13,7 +13,7 @@ import {
   mentorMutation,
   requireText,
 } from "./access";
-import { modulesForMentor } from "./onboarding";
+import { modulesForMentor, modulesForProject } from "./onboarding";
 import { mentorTypeValidator } from "./validators";
 
 const INVITE_DAYS = 7;
@@ -97,10 +97,7 @@ export const list = adminQuery({
         .query("mentors")
         .withIndex("by_project", (q) => q.eq("projectId", projectId))
         .collect(),
-      ctx.db
-        .query("mentorOnboardingModules")
-        .withIndex("by_project", (q) => q.eq("projectId", projectId))
-        .collect(),
+      modulesForProject(ctx, ctx.project),
       ctx.db
         .query("mentorOnboardingCompletions")
         .withIndex("by_project", (q) => q.eq("projectId", projectId))

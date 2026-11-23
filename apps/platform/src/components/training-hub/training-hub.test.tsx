@@ -1,0 +1,213 @@
+import type { Mock } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Id } from "@amaxa/backend/_generated/dataModel";
+
+import { TrainingHub } from "./training-hub";
+
+const { queries, mutations, toast } = vi.hoisted(() => ({
+  queries: new Map<string, unknown>(),
+  mutations: new Map<string, Mock>(),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("convex/react", () => ({
+  useQuery: (key: string) => queries.get(key),
+  useMutation: (key: string) => {
+    let fn = mutations.get(key);
+    if (!fn) {
+      fn = vi.fn().mockResolvedValue(null);
+      mutations.set(key, fn);
+    }
+    return fn;
+  },
+}));
+vi.mock("@amaxa/backend/_generated/api", () => ({
+  api: {
+    mentorPortal: {
+      trainingHub: {
+        listModules: "hub.listModules",
+        saveModule: "hub.saveModule",
+        reorderModules: "hub.reorderModules",
+        setModuleRetired: "hub.setModuleRetired",
+        generateUploadUrl: "hub.generateUploadUrl",
+      },
+    },
+  },
+}));
+vi.mock("sonner", () => ({ toast }));
+
+const programId = "p1" as Id<"programs">;
+const module_ = (
+  id: string,
+  title: string,
+  over: Record<string, unknown> = {},
+) => ({
+  _id: id,
+  _creationTime: 1,
+  programId,
+  title,
+  order: 1,
+  tracks: ["soft_skills", "technical"],
+  body: "text",
+  ...over,
+});
+
+const called = (key: string) => mutations.get(key);
+
+beforeEach(() => {
+  queries.clear();
+  mutations.clear();
+  vi.clearAllMocks();
+  queries.set("hub.listModules", [
+    module_("m1", "Welcome", { order: 1 }),
+    module_("m2", "Safety", { order: 2, tracks: ["technical"] }),
+  ]);
+});
+
+describe("Training Hub", () => {
+  it("shows a loading state, then the program's modules", () => {
+    queries.delete("hub.listModules");
+    const { container, unmount } = render(
+      <TrainingHub programId={programId} />,
+    );
+    expect(
+      container.querySelector('[data-slot="skeleton"], .animate-pulse'),
+    ).not.toBeNull();
+    unmount();
+
+    queries.set("hub.listModules", [module_("m1", "Welcome")]);
+    render(<TrainingHub programId={programId} />);
+    expect(screen.getByRole("heading", { name: "Training Hub" })).toBeTruthy();
+    expect(screen.getByText("Welcome")).toBeTruthy();
+    expect(
+      screen.getByText(/Shared by every team in this program/),
+    ).toBeTruthy();
+  });
+
+  it("says when there are no modules yet", () => {
+    queries.set("hub.listModules", []);
+    render(<TrainingHub programId={programId} />);
+    expect(screen.getByText("No modules yet.")).toBeTruthy();
+  });
+
+  it("lists each module with who it is for, and marks retired ones", () => {
+    queries.set("hub.listModules", [
+      module_("m1", "Welcome"),
+      module_("m2", "Old one", { retiredAt: 5, tracks: ["technical"] }),
+    ]);
+    render(<TrainingHub programId={programId} />);
+    expect(screen.getByText("Soft skills, Technical")).toBeTruthy();
+    expect(screen.getByText("Retired")).toBeTruthy();
+  });
+
+  it("reorders within the program", async () => {
+    render(<TrainingHub programId={programId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Move Safety up" }));
+    await waitFor(() =>
+      expect(called("hub.reorderModules")).toHaveBeenCalledWith({
+        programId,
+        moduleIds: ["m2", "m1"],
+      }),
+    );
+  });
+
+  it("can't move the first module up or the last one down", () => {
+    render(<TrainingHub programId={programId} />);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Move Welcome up" })
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Move Safety down",
+      }).disabled,
+    ).toBe(true);
+  });
+
+  it("retires and restores a module in this program", async () => {
+    queries.set("hub.listModules", [
+      module_("m1", "Welcome"),
+      module_("m2", "Old one", { retiredAt: 5 }),
+    ]);
+    render(<TrainingHub programId={programId} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retire" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => {
+      expect(called("hub.setModuleRetired")).toHaveBeenCalledWith({
+        programId,
+        moduleId: "m1",
+        retired: true,
+      });
+      expect(called("hub.setModuleRetired")).toHaveBeenCalledWith({
+        programId,
+        moduleId: "m2",
+        retired: false,
+      });
+    });
+  });
+
+  it("saves a new module to the program", async () => {
+    render(<TrainingHub programId={programId} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    expect(screen.getByText("New module")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Mentoring basics" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save module" }));
+
+    await waitFor(() =>
+      expect(called("hub.saveModule")).toHaveBeenCalledWith(
+        expect.objectContaining({ programId, title: "Mentoring basics" }),
+      ),
+    );
+    // A new module is not an edit of an existing one.
+    expect(called("hub.saveModule")?.mock.calls[0]?.[0]).not.toHaveProperty(
+      "moduleId",
+    );
+  });
+
+  it("edits an existing module of this program", async () => {
+    render(<TrainingHub programId={programId} />);
+
+    const [firstEdit] = screen.getAllByRole("button", { name: "Edit" });
+    if (!firstEdit) throw new Error("no Edit button");
+    fireEvent.click(firstEdit);
+    expect(screen.getByText("Edit module")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Title").value).toBe(
+      "Welcome",
+    );
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Welcome, edited" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save module" }));
+
+    await waitFor(() =>
+      expect(called("hub.saveModule")).toHaveBeenCalledWith(
+        expect.objectContaining({
+          programId,
+          moduleId: "m1",
+          title: "Welcome, edited",
+        }),
+      ),
+    );
+  });
+
+  it("shows the reason when a save is refused", async () => {
+    mutations.set(
+      "hub.saveModule",
+      vi.fn().mockRejectedValue(new Error("Question 1 needs some text")),
+    );
+    render(<TrainingHub programId={programId} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add module" }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "X" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save module" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+});

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation } from "./_generated/server";
 import { getOrCreateDefaultProgram } from "./programFields";
 
@@ -255,6 +255,97 @@ export const backfillPrograms = internalMutation({
       programsCreated,
       projectsAssigned,
       orphaned,
+    };
+  },
+});
+
+/**
+ * Training used to be saved per team; it now belongs to the team's program and
+ * is shared by all its teams. This gives each team's modules to that team's
+ * program, keeping their order (teams of one program are merged into one
+ * library, after any modules the program already has). Nothing is deleted:
+ * completions keep pointing at the same modules, a module keeps its team in
+ * `projectId` for the record, and one with no program stays with its team.
+ * Safe to run again. Run with `{ dryRun: true }` first.
+ *
+ *   npx convex run migrations:moveTrainingToPrograms '{"dryRun": true}'
+ *   npx convex run migrations:moveTrainingToPrograms
+ */
+export const moveTrainingToPrograms = internalMutation({
+  args: { dryRun: v.optional(v.boolean()) },
+  returns: v.object({
+    dryRun: v.boolean(),
+    modulesMoved: v.number(),
+    modulesWithoutProgram: v.number(),
+    duplicateTitles: v.array(v.string()),
+  }),
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? false;
+    const all = await ctx.db.query("mentorOnboardingModules").collect();
+    const legacy = all.filter(
+      (m) => m.programId === undefined && m.projectId !== undefined,
+    );
+
+    // Group by the program of the team each module was saved on.
+    const byProgram = new Map<
+      Id<"programs">,
+      { module: Doc<"mentorOnboardingModules">; teamCreated: number }[]
+    >();
+    let withoutProgram = 0;
+    for (const module of legacy) {
+      const project = module.projectId
+        ? await ctx.db.get(module.projectId)
+        : null;
+      if (!project?.programId) {
+        withoutProgram++;
+        continue;
+      }
+      const group = byProgram.get(project.programId) ?? [];
+      group.push({ module, teamCreated: project._creationTime });
+      byProgram.set(project.programId, group);
+    }
+
+    let modulesMoved = 0;
+    const duplicateTitles: string[] = [];
+    for (const [programId, group] of byProgram) {
+      const program = await ctx.db.get(programId);
+      const existing = all.filter((m) => m.programId === programId);
+      const moving = group
+        .sort(
+          (a, b) =>
+            a.teamCreated - b.teamCreated ||
+            a.module.order - b.module.order ||
+            a.module._creationTime - b.module._creationTime,
+        )
+        .map((entry) => entry.module);
+
+      const titleCounts = new Map<string, number>();
+      for (const m of [...existing, ...moving]) {
+        titleCounts.set(m.title, (titleCounts.get(m.title) ?? 0) + 1);
+      }
+      for (const [title, count] of titleCounts) {
+        if (count > 1) {
+          duplicateTitles.push(`${program?.name ?? "Program"}: ${title}`);
+        }
+      }
+
+      const firstOrder = Math.max(0, ...existing.map((m) => m.order)) + 1;
+      for (const [index, module] of moving.entries()) {
+        modulesMoved++;
+        if (!dryRun) {
+          await ctx.db.patch(module._id, {
+            programId,
+            order: firstOrder + index,
+          });
+        }
+      }
+    }
+
+    return {
+      dryRun,
+      modulesMoved,
+      modulesWithoutProgram: withoutProgram,
+      duplicateTitles,
     };
   },
 });

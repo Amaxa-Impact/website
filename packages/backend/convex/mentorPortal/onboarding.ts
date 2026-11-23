@@ -40,7 +40,45 @@ export function modulesForMentor<
     .sort((a, b) => a.order - b.order);
 }
 
-const moduleFields = {
+/**
+ * The training modules a team's mentors work through: its program's library.
+ * Modules saved on the team itself before training moved to programs still
+ * count until a migration hands them to the program, and a team with no
+ * program keeps using only its own.
+ */
+export async function modulesForProject(
+  ctx: Pick<QueryCtx, "db">,
+  project: Doc<"projects">,
+): Promise<Doc<"mentorOnboardingModules">[]> {
+  const programId = project.programId;
+  const [fromProgram, fromTeam] = await Promise.all([
+    programId === undefined
+      ? Promise.resolve([])
+      : ctx.db
+          .query("mentorOnboardingModules")
+          .withIndex("by_program", (q) => q.eq("programId", programId))
+          .collect(),
+    ctx.db
+      .query("mentorOnboardingModules")
+      .withIndex("by_project", (q) => q.eq("projectId", project._id))
+      .collect(),
+  ]);
+  // A team's own module that already belongs to a program is that program's.
+  return [...fromProgram, ...fromTeam.filter((m) => m.programId === undefined)];
+}
+
+/** Whether a team's mentors may see this module. */
+export function moduleBelongsToProject(
+  mod: Doc<"mentorOnboardingModules">,
+  project: Doc<"projects">,
+): boolean {
+  if (mod.programId !== undefined) {
+    return mod.programId === project.programId;
+  }
+  return mod.projectId === project._id;
+}
+
+export const moduleFields = {
   title: v.string(),
   tracks: v.array(trackValidator),
   body: v.optional(v.string()),
@@ -52,7 +90,7 @@ const moduleFields = {
   quiz: v.optional(v.array(quizQuestionValidator)),
 };
 
-interface ModuleInput {
+export interface ModuleInput {
   title: string;
   tracks: Doc<"mentorOnboardingModules">["tracks"];
   body?: string;
@@ -113,7 +151,7 @@ function cleanQuiz(quiz: QuizInput | undefined): QuizInput | undefined {
   });
 }
 
-function cleanModule(input: ModuleInput) {
+export function cleanModule(input: ModuleInput) {
   if (input.tracks.length === 0) {
     throw new ConvexError("Choose at least one mentor type");
   }
@@ -147,66 +185,6 @@ export const generateUploadUrl = adminMutation({
   handler: async (ctx) => await ctx.storage.generateUploadUrl(),
 });
 
-export const listAdmin = adminQuery({
-  args: {},
-  handler: async (ctx) => {
-    const modules = await ctx.db
-      .query("mentorOnboardingModules")
-      .withIndex("by_project", (q) => q.eq("projectId", ctx.project._id))
-      .collect();
-    return modules.sort((a, b) => a.order - b.order);
-  },
-});
-
-export const save = adminMutation({
-  args: {
-    moduleId: v.optional(v.id("mentorOnboardingModules")),
-    ...moduleFields,
-  },
-  returns: v.id("mentorOnboardingModules"),
-  handler: async (ctx, { moduleId, ...input }) => {
-    const fields = cleanModule(input);
-    if (moduleId) {
-      inProject(await ctx.db.get(moduleId), ctx.project._id, "Module");
-      await ctx.db.patch(moduleId, fields);
-      return moduleId;
-    }
-    const existing = await ctx.db
-      .query("mentorOnboardingModules")
-      .withIndex("by_project", (q) => q.eq("projectId", ctx.project._id))
-      .collect();
-    return await ctx.db.insert("mentorOnboardingModules", {
-      projectId: ctx.project._id,
-      order: Math.max(0, ...existing.map((m) => m.order)) + 1,
-      ...fields,
-    });
-  },
-});
-
-export const reorder = adminMutation({
-  args: { moduleIds: v.array(v.id("mentorOnboardingModules")) },
-  returns: v.null(),
-  handler: async (ctx, { moduleIds }) => {
-    for (const [index, id] of moduleIds.entries()) {
-      inProject(await ctx.db.get(id), ctx.project._id, "Module");
-      await ctx.db.patch(id, { order: index + 1 });
-    }
-    return null;
-  },
-});
-
-export const setRetired = adminMutation({
-  args: { moduleId: v.id("mentorOnboardingModules"), retired: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, { moduleId, retired }) => {
-    inProject(await ctx.db.get(moduleId), ctx.project._id, "Module");
-    await ctx.db.patch(moduleId, {
-      retiredAt: retired ? Date.now() : undefined,
-    });
-    return null;
-  },
-});
-
 /** One mentor's module-by-module progress and knowledge-check scores. */
 export const mentorProgress = adminQuery({
   args: { mentorId: v.id("mentors") },
@@ -217,10 +195,7 @@ export const mentorProgress = adminQuery({
       "Mentor",
     );
     const [modules, completions] = await Promise.all([
-      ctx.db
-        .query("mentorOnboardingModules")
-        .withIndex("by_project", (q) => q.eq("projectId", ctx.project._id))
-        .collect(),
+      modulesForProject(ctx, ctx.project),
       ctx.db
         .query("mentorOnboardingCompletions")
         .withIndex("by_mentor", (q) => q.eq("mentorId", mentorId))
@@ -248,10 +223,7 @@ export const myChecklist = mentorQuery({
   args: {},
   handler: async (ctx) => {
     const [modules, completions] = await Promise.all([
-      ctx.db
-        .query("mentorOnboardingModules")
-        .withIndex("by_project", (q) => q.eq("projectId", ctx.project._id))
-        .collect(),
+      modulesForProject(ctx, ctx.project),
       ctx.db
         .query("mentorOnboardingCompletions")
         .withIndex("by_mentor", (q) => q.eq("mentorId", ctx.mentor._id))
@@ -281,7 +253,7 @@ async function visibleModule(
   moduleId: Id<"mentorOnboardingModules">,
 ) {
   const mod = await ctx.db.get(moduleId);
-  if (mod?.projectId !== ctx.project._id) {
+  if (!mod || !moduleBelongsToProject(mod, ctx.project)) {
     return null;
   }
   const completion = await ctx.db
