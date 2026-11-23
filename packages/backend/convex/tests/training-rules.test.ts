@@ -9,6 +9,7 @@ import {
   isOverdue,
   lockedSessions,
   missingRequirements,
+  presentationOrder,
   quizPassed,
   scoreQuiz,
 } from "../mentorPortal/trainingRules";
@@ -266,5 +267,36 @@ describe("lockedSessions", () => {
   it("a session is not locked by one that comes after it", () => {
     const ordered = [s("1", { requiresPrevious: true }), s("2")];
     expect([...lockedSessions(ordered, new Set())]).toEqual([]);
+  });
+});
+
+describe("presentationOrder", () => {
+  it("is a permutation of the positions, the same every time for the same seed", () => {
+    const a = presentationOrder(5, "seed");
+    expect([...a].sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(presentationOrder(5, "seed")).toEqual(a);
+  });
+
+  it("is never already in the right order, so the answer is not given away", () => {
+    for (let n = 2; n <= 6; n++) {
+      for (const seed of ["a", "b", "c", "d", "e", "f", "g"]) {
+        expect(presentationOrder(n, seed)).not.toEqual(
+          Array.from({ length: n }, (_, i) => i),
+        );
+      }
+    }
+  });
+
+  it("differs between seeds, at least sometimes", () => {
+    const seen = new Set(
+      ["a", "b", "c", "d", "e", "f"].map((s) =>
+        presentationOrder(5, s).join(","),
+      ),
+    );
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it("one item is left alone", () => {
+    expect(presentationOrder(1, "x")).toEqual([0]);
   });
 });

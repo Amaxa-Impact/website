@@ -213,3 +213,39 @@ export function lockedSessions(
   }
   return locked;
 }
+
+function hashSeed(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * The order an ordering question's items are shown in: a shuffle that is the
+ * same for the same seed (so a refresh does not reshuffle) and is never the
+ * correct order itself.
+ */
+export function presentationOrder(count: number, seed: string): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  if (count < 2) return order;
+  let state = hashSeed(seed) || 1;
+  const next = () => {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state;
+  };
+  for (let i = count - 1; i > 0; i--) {
+    const j = next() % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  if (order.every((value, i) => value === i)) {
+    order.push(order.shift()!);
+  }
+  return order;
+}

@@ -59,7 +59,16 @@ export const saveModule = mutation({
   returns: v.id("mentorOnboardingModules"),
   handler: async (ctx, { programId, moduleId, ...input }) => {
     await requireLibraryAdmin(ctx, programId);
-    const fields = cleanModule(input);
+    const fields = {
+      ...cleanModule(input),
+      updatedAt: Date.now(),
+    };
+    for (const policyId of fields.policyIds ?? []) {
+      const policy = await ctx.db.get(policyId);
+      if (policy?.programId !== programId) {
+        throw new ConvexError("Policy not found");
+      }
+    }
     if (moduleId) {
       inProgram(await ctx.db.get(moduleId), programId);
       await ctx.db.patch(moduleId, fields);

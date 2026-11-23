@@ -13,9 +13,23 @@ import {
   mentorQuery,
   requireText,
 } from "./access";
-import { quizQuestionValidator, trackValidator } from "./validators";
-
-const MAX_QUIZ_QUESTIONS = 5;
+import {
+  cleanAssignment,
+  cleanDue,
+  cleanEstimatedMinutes,
+  cleanLive,
+  cleanPassMark,
+  cleanQuiz,
+  cleanResources,
+  cleanSignOff,
+} from "./trainingFields";
+import {
+  assignmentValidator,
+  liveSessionValidator,
+  quizQuestionValidator,
+  resourceValidator,
+  trackValidator,
+} from "./validators";
 
 /**
  * The modules a mentor sees, in order. A retired module stays only for those
@@ -88,68 +102,44 @@ export const moduleFields = {
   fileStorageId: v.optional(v.id("_storage")),
   fileName: v.optional(v.string()),
   quiz: v.optional(v.array(quizQuestionValidator)),
+  kind: v.optional(v.union(v.literal("self_paced"), v.literal("live"))),
+  live: v.optional(liveSessionValidator),
+  resources: v.optional(v.array(resourceValidator)),
+  estimatedMinutes: v.optional(v.number()),
+  required: v.optional(v.boolean()),
+  dueDate: v.optional(v.string()),
+  dueOffsetDays: v.optional(v.number()),
+  requiresPrevious: v.optional(v.boolean()),
+  assignment: v.optional(assignmentValidator),
+  signOffStatement: v.optional(v.string()),
+  policyIds: v.optional(v.array(v.id("trainingPolicies"))),
+  passMarkPercent: v.optional(v.number()),
 };
 
-export interface ModuleInput {
-  title: string;
-  tracks: Doc<"mentorOnboardingModules">["tracks"];
-  body?: string;
-  videoUrl?: string;
-  isRecording?: boolean;
-  linkUrl?: string;
-  fileStorageId?: Id<"_storage">;
-  fileName?: string;
-  quiz?: Doc<"mentorOnboardingModules">["quiz"];
-}
-
-type QuizInput = NonNullable<ModuleInput["quiz"]>;
-
-/**
- * Tidies a knowledge check before it is saved. The editor sends the answers box
- * split on newlines, so a trailing Enter or a blank line arrives as an empty
- * answer; those are dropped (and the correct answer follows its text to its new
- * position) rather than rejecting the whole check. Spaces around the question
- * and answers are trimmed. What is left must still make sense, and the message
- * says which question is the problem.
- */
-function cleanQuiz(quiz: QuizInput | undefined): QuizInput | undefined {
-  if (!quiz?.length) {
-    return undefined;
-  }
-  if (quiz.length > MAX_QUIZ_QUESTIONS) {
-    throw new ConvexError(
-      `A check can have up to ${MAX_QUIZ_QUESTIONS} questions`,
-    );
-  }
-  return quiz.map((q, index) => {
-    const number = index + 1;
-    const question = q.question.trim();
-    if (question === "") {
-      throw new ConvexError(`Question ${number} needs some text`);
-    }
-
-    const options: string[] = [];
-    let correctIndex = -1;
-    q.options.forEach((option, position) => {
-      const text = option.trim();
-      if (text === "") {
-        return;
-      }
-      if (position === q.correctIndex) {
-        correctIndex = options.length;
-      }
-      options.push(text);
-    });
-
-    if (options.length < 2) {
-      throw new ConvexError(`Question ${number} needs at least 2 answers`);
-    }
-    if (correctIndex === -1) {
-      throw new ConvexError(`Question ${number} needs a correct answer`);
-    }
-    return { question, options, correctIndex };
-  });
-}
+export type ModuleInput = Pick<
+  Doc<"mentorOnboardingModules">,
+  | "title"
+  | "tracks"
+  | "body"
+  | "videoUrl"
+  | "isRecording"
+  | "linkUrl"
+  | "fileStorageId"
+  | "fileName"
+  | "quiz"
+  | "kind"
+  | "live"
+  | "resources"
+  | "estimatedMinutes"
+  | "required"
+  | "dueDate"
+  | "dueOffsetDays"
+  | "requiresPrevious"
+  | "assignment"
+  | "signOffStatement"
+  | "policyIds"
+  | "passMarkPercent"
+>;
 
 export function cleanModule(input: ModuleInput) {
   if (input.tracks.length === 0) {
@@ -162,7 +152,21 @@ export function cleanModule(input: ModuleInput) {
   const linkUrl = input.linkUrl?.trim()
     ? assertWebUrl(input.linkUrl, "Web link")
     : undefined;
-  if (body === "" && !videoUrl && !linkUrl && !input.fileStorageId) {
+
+  const isLive = input.kind === "live";
+  if (isLive && !input.live) {
+    throw new ConvexError("A live session needs a start time");
+  }
+  const live = isLive && input.live ? cleanLive(input.live) : undefined;
+  const resources = cleanResources(input.resources);
+  if (
+    body === "" &&
+    !videoUrl &&
+    !linkUrl &&
+    !input.fileStorageId &&
+    !live &&
+    !resources
+  ) {
     throw new ConvexError("Add text, a video, a file or a link");
   }
   const quiz = cleanQuiz(input.quiz);
@@ -176,6 +180,22 @@ export function cleanModule(input: ModuleInput) {
     fileStorageId: input.fileStorageId,
     fileName: input.fileStorageId ? input.fileName : undefined,
     quiz,
+    kind: input.kind,
+    live,
+    resources,
+    estimatedMinutes: cleanEstimatedMinutes(input.estimatedMinutes),
+    required: input.required,
+    ...cleanDue({
+      dueDate: input.dueDate,
+      dueOffsetDays: input.dueOffsetDays,
+    }),
+    requiresPrevious: input.requiresPrevious,
+    assignment: cleanAssignment(input.assignment),
+    signOffStatement: cleanSignOff(input.signOffStatement),
+    policyIds: input.policyIds?.length
+      ? [...new Set(input.policyIds)]
+      : undefined,
+    passMarkPercent: cleanPassMark(input.passMarkPercent, quiz !== undefined),
   };
 }
 
