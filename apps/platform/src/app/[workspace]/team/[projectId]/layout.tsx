@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BreadcrumbHeader } from "@/components/dashboard/breadcrumb-header";
+import { TeamHeader } from "@/components/dashboard/team-header";
 import { DashboardProvider } from "@/components/dashboard/context";
 import { AppSidebar } from "@/components/dashboard/sidebar/app-sidebar";
 import { withAuth } from "@workos-inc/authkit-nextjs";
@@ -63,7 +63,7 @@ export default async function RouteComponent({
       <SidebarProvider>
         <AppSidebar projectId={projectId} />
         <main className="flex min-w-0 flex-1 flex-col">
-          <BreadcrumbHeader />
+          <TeamHeader />
           <div className="flex-1">{children}</div>
         </main>
       </SidebarProvider>
