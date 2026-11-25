@@ -262,3 +262,30 @@ once passed; check comments are anonymous; role tracks (coach vs leadership) wer
 not built because the portal has no role to attach them to (mentors are only
 soft skills, technical or both). The build plan is in
 `training-hub-v2-plan.md`.
+
+## The team view (mentors and team members)
+
+The team view is for mentors and team members. It is deliberately small.
+
+- **Sidebar:** Home, Project Plan and (mentors only) Mentor Hub. No team name at
+  the top, no breadcrumb trail. Each program can rename the three items in its
+  settings ("Names in the team sidebar"; defaults Home / Project Plan / Mentor
+  Hub). Organization admins also see an **Admin** group (Mentoring, Users, Guided
+  setup, Settings).
+- **Mentors and coaches are one kind of person.** An admin invites a mentor once
+  and they join the team as a **coach** (the label is the program's "Coach is
+  called" word). Coaches can edit their team's plan. They are **not** mentoring
+  admins: inviting mentors and mentees and assigning mentees to mentors is for
+  organization admins only. `migrations:mentorsToCoaches` (dry run first) turns
+  mentors who joined earlier as members into coaches.
+- **Home:** for a mentor it is the training hub until every required session
+  (for their track) is complete; after that it is the team dashboard with the
+  support section (check-ins, channels) under it. Members always see the
+  dashboard. Training stays under Mentor Hub > Training afterwards.
+- **Project Plan:** one page with an All tasks / My tasks switch (`?view=mine`);
+  the old My tasks address redirects. Guided setup is a link on this page for
+  coaches.
+- **Mentor Hub:** tabs only, no heading: Sessions (this week's sessions, logs and
+  guides), Training, Preferences. The old Home and Support tabs are gone.
+- **Users** is admin-only: the page redirects anyone who is not an organization
+  admin.

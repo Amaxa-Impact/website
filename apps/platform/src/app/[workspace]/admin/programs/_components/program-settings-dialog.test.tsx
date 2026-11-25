@@ -53,6 +53,9 @@ const defaults = {
   mentorPortalEnabled: true,
   coachLabel: "Coach",
   memberLabel: "Member",
+  homeLabel: "Home",
+  planLabel: "Project Plan",
+  hubLabel: "Mentor Hub",
 };
 
 const renderDialog = (settings: Record<string, unknown> = {}) => {
@@ -142,6 +145,23 @@ describe("ProgramSettingsDialog", () => {
           coachLabel: "Trainer",
           defaultTemplateId: "tmpl9",
         },
+      }),
+    );
+  });
+
+  it("renames the sidebar items", async () => {
+    renderDialog();
+    fireEvent.change(screen.getByLabelText("Project Plan is called"), {
+      target: { value: "Sprint Board" },
+    });
+    fireEvent.change(screen.getByLabelText("Mentor Hub is called"), {
+      target: { value: "Training" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() =>
+      expect(update()).toHaveBeenCalledWith({
+        programId,
+        settings: { planLabel: "Sprint Board", hubLabel: "Training" },
       }),
     );
   });

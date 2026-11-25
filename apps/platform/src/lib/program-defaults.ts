@@ -12,4 +12,7 @@ export const DEFAULT_PROGRAM_SETTINGS = {
   mentorPortalEnabled: true,
   coachLabel: "Coach",
   memberLabel: "Member",
+  homeLabel: "Home",
+  planLabel: "Project Plan",
+  hubLabel: "Mentor Hub",
 } as const;

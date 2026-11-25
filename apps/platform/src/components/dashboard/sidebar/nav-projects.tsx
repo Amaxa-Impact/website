@@ -16,16 +16,20 @@ import {
 export const NavProjects = memo(
   ({
     projects,
+    label = "Team",
+    firstIsHome = true,
   }: {
     projects: { name: string; url: string; icon: LucideIcon }[];
+    label?: string;
+    /** The first link is the team's home, which every other page sits under. */
+    firstIsHome?: boolean;
   }) => {
     const pathname = usePathname();
-    // The first link is the project's home, which every other page sits under.
     const isActive = (url: string, index: number) =>
-      index === 0 ? pathname === url : pathname.startsWith(url);
+      firstIsHome && index === 0 ? pathname === url : pathname.startsWith(url);
     return (
       <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-        <SidebarGroupLabel>Team</SidebarGroupLabel>
+        <SidebarGroupLabel>{label}</SidebarGroupLabel>
         <SidebarMenu>
           {projects.map((item, index) => (
             <SidebarMenuItem key={item.name}>

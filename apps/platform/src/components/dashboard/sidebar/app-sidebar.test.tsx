@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
@@ -11,6 +11,9 @@ const { state } = vi.hoisted(() => ({
       coachLabel: "Coach",
       memberLabel: "Member",
       mentorPortalEnabled: true,
+      homeLabel: "Home",
+      planLabel: "Project Plan",
+      hubLabel: "Mentor Hub",
     },
     portalAccess: { isAdmin: true, mentor: null } as {
       isAdmin: boolean;
@@ -36,10 +39,12 @@ vi.mock("../context", () => ({
 vi.mock("./nav-projects", () => ({
   NavProjects: ({
     projects,
+    label,
   }: {
     projects: { name: string; url: string }[];
+    label: string;
   }) => (
-    <ul>
+    <ul aria-label={label}>
       {projects.map((p) => (
         <li key={p.name}>
           <a href={p.url}>{p.name}</a>
@@ -49,7 +54,6 @@ vi.mock("./nav-projects", () => ({
   ),
 }));
 vi.mock("./nav-user", () => ({ NavUser: () => null }));
-vi.mock("./team-switcher", () => ({ TeamDisplay: () => null }));
 vi.mock("@amaxa/ui/sidebar", () => {
   const Pass = ({ children }: { children?: React.ReactNode }) => (
     <div>{children}</div>
@@ -58,7 +62,6 @@ vi.mock("@amaxa/ui/sidebar", () => {
     Sidebar: Pass,
     SidebarContent: Pass,
     SidebarFooter: Pass,
-    SidebarHeader: Pass,
     SidebarRail: () => null,
   };
 });
@@ -71,66 +74,88 @@ beforeEach(() => {
     coachLabel: "Coach",
     memberLabel: "Member",
     mentorPortalEnabled: true,
+    homeLabel: "Home",
+    planLabel: "Project Plan",
+    hubLabel: "Mentor Hub",
   };
-  state.portalAccess = { isAdmin: true, mentor: null };
+  state.portalAccess = { isAdmin: false, mentor: { id: "m1" } };
   state.userRole = "coach";
 });
 
+const names = (group: string) =>
+  within(screen.getByRole("list", { name: group }))
+    .getAllByRole("link")
+    .map((a) => a.textContent);
+
 describe("team sidebar", () => {
+  it("has Home, Project Plan and Mentor Hub for a mentor, and nothing else", () => {
+    renderSidebar();
+    expect(names("Team")).toEqual(["Home", "Project Plan", "Mentor Hub"]);
+    expect(screen.queryByRole("list", { name: "Admin" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "My tasks" })).toBeNull();
+  });
+
   it("links to the team's pages under /team/", () => {
     renderSidebar();
     expect(
-      screen.getByRole("link", { name: "Tasks" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Home" }).getAttribute("href"),
+    ).toBe("/naamal/team/t1");
+    expect(
+      screen.getByRole("link", { name: "Project Plan" }).getAttribute("href"),
     ).toBe("/naamal/team/t1/tasks");
-    expect(screen.getByRole("link", { name: "Mentor portal" })).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Mentor Hub" }).getAttribute("href"),
+    ).toBe("/naamal/team/t1/mentor-portal");
   });
 
-  it("hides the mentor portal when the program switches it off", () => {
-    state.settings.mentorPortalEnabled = false;
-    renderSidebar();
-    expect(screen.queryByRole("link", { name: "Mentor portal" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Tasks" })).toBeTruthy();
+  it("does not show the team's name", () => {
+    const { container } = renderSidebar();
+    expect(container.textContent).not.toContain("Orca");
   });
 
-  it("still needs portal access to show the mentor portal", () => {
+  it("a team member (not a mentor) has just Home and Project Plan", () => {
     state.portalAccess = { isAdmin: false, mentor: null };
+    state.userRole = "member";
     renderSidebar();
-    expect(screen.queryByRole("link", { name: "Mentor portal" })).toBeNull();
+    expect(names("Team")).toEqual(["Home", "Project Plan"]);
   });
 
-  it("shows a mentor the portal when the program has it on", () => {
-    state.portalAccess = { isAdmin: false, mentor: { id: "m1" } };
+  it("uses the program's own names", () => {
+    state.settings = {
+      ...state.settings,
+      homeLabel: "Overview",
+      planLabel: "Sprint Board",
+      hubLabel: "Training",
+    };
     renderSidebar();
-    expect(screen.getByRole("link", { name: "Mentor portal" })).toBeTruthy();
+    expect(names("Team")).toEqual(["Overview", "Sprint Board", "Training"]);
   });
 
-  it("calls Home the Training Hub for a mentor whose Home is their training", () => {
-    state.portalAccess = {
-      isAdmin: false,
-      mentor: { id: "m1" },
-      trainingFirst: true,
-    } as typeof state.portalAccess;
+  it("hides the Mentor Hub when the program switches the portal off", () => {
+    state.settings = { ...state.settings, mentorPortalEnabled: false };
     renderSidebar();
-    expect(screen.getByRole("link", { name: "Training Hub" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+    expect(names("Team")).toEqual(["Home", "Project Plan"]);
   });
 
-  it("keeps calling it Home otherwise", () => {
-    state.portalAccess = {
-      isAdmin: false,
-      mentor: { id: "m1" },
-      trainingFirst: false,
-    } as typeof state.portalAccess;
+  it("gives administrators their tools in a separate group, and no Mentor Hub unless they are a mentor", () => {
+    state.portalAccess = { isAdmin: true, mentor: null };
     renderSidebar();
-    expect(screen.getByRole("link", { name: "Home" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Training Hub" })).toBeNull();
+    expect(names("Team")).toEqual(["Home", "Project Plan"]);
+    expect(names("Admin")).toEqual([
+      "Mentoring",
+      "Users",
+      "Guided setup",
+      "Settings",
+    ]);
   });
 
   it("names the person's role in the program's words", () => {
     state.settings = {
+      ...state.settings,
       coachLabel: "Trainer",
       memberLabel: "Trainee",
-      mentorPortalEnabled: true,
     };
     const { container } = renderSidebar();
     expect(container.textContent).toContain("Role: Trainer");

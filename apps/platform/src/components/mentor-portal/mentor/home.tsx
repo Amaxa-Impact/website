@@ -11,13 +11,7 @@ import { buttonVariants } from "@amaxa/ui/button";
 import { Card, CardContent } from "@amaxa/ui/card";
 import { Skeleton } from "@amaxa/ui/skeleton";
 
-import {
-  EmptyState,
-  formatDay,
-  ProgressBar,
-  usePortal,
-  useToday,
-} from "../shared";
+import { EmptyState, formatDay, usePortal, useToday } from "../shared";
 
 type Home = NonNullable<
   ReturnType<typeof useQuery<typeof api.mentorPortal.assignments.myHome>>
@@ -76,51 +70,21 @@ function SessionCard({
 }
 
 function MentorHome() {
-  const { projectId, base, mentor } = usePortal();
+  const { projectId, base } = usePortal();
   const today = useToday();
   const home = useQuery(api.mentorPortal.assignments.myHome, {
     projectId,
     today,
   });
-  const checklist = useQuery(api.mentorPortal.onboarding.myChecklist, {
-    projectId,
-  });
-
-  if (!home || !checklist) {
+  if (!home) {
     return <Skeleton className="h-48 w-full" />;
   }
 
-  const next = checklist.modules.find((m) => !m.done && !m.locked);
-  const unfinished = checklist.total > 0 && next !== undefined;
   const overdue = home.sessions.filter((s) => s.overdue);
   const current = home.sessions.filter((s) => !s.overdue);
 
   return (
     <>
-      <h1 className="text-2xl font-bold">
-        Hi {mentor?.name.split(" ")[0] ?? "there"}
-      </h1>
-
-      {unfinished && (
-        <Card>
-          <CardContent className="space-y-3">
-            <div>
-              <h2 className="font-semibold">Finish your onboarding</h2>
-              <p className="text-muted-foreground text-sm">
-                {checklist.done} of {checklist.total} modules done
-              </p>
-            </div>
-            <ProgressBar done={checklist.done} total={checklist.total} />
-            <Link
-              className={buttonVariants()}
-              href={`${base}/onboarding/${next.id}`}
-            >
-              {checklist.done === 0 ? "Start" : "Continue"}: {next.title}
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-
       {overdue.length > 0 && (
         <section aria-labelledby="not-logged" className="space-y-2">
           <h2 className="font-semibold" id="not-logged">
@@ -155,8 +119,8 @@ function MentorHome() {
   );
 }
 
-/** Mentors land on what to do next; staff who only administer go to sessions. */
-export function PortalHome() {
+/** A mentor's sessions: what to log and what is coming. Staff who only administer go to the sessions view. */
+export function MentorSessions() {
   const { mentor, base } = usePortal();
   const router = useRouter();
   useEffect(() => {

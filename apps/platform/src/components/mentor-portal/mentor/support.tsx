@@ -6,6 +6,7 @@ import { IconExternalLink } from "@tabler/icons-react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
+import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
 import { Button, buttonVariants } from "@amaxa/ui/button";
 import { Card, CardContent } from "@amaxa/ui/card";
@@ -18,7 +19,6 @@ import {
   errorText,
   FIELD_SELECT,
   NoAccess,
-  PageHeader,
   RichText,
   usePortal,
 } from "../shared";
@@ -41,25 +41,30 @@ export function formatInZone(ms: number, timeZone: string): string {
   }
 }
 
-export function Support() {
-  const { projectId, mentor } = usePortal();
+/**
+ * Optional check-ins with staff and where to reach the team. It sits on the
+ * mentor's Home, so it takes what it needs rather than reading the portal.
+ */
+export function Support({
+  projectId,
+  timezone,
+}: {
+  projectId: Id<"projects">;
+  timezone: string | null;
+}) {
   const [after] = useState(() => Date.now());
   const data = useQuery(api.mentorPortal.checkIns.support, {
     projectId,
     after,
   });
   const [browserZone] = useState(getDefaultTimezone);
-  const timeZone = mentor?.timezone ?? browserZone;
+  const timeZone = timezone ?? browserZone;
 
   if (!data) {
-    return <Skeleton className="h-48 w-full" />;
+    return <Skeleton className="h-32 w-full" />;
   }
   return (
     <>
-      <PageHeader
-        title="Support"
-        description="Optional check-ins with staff, and where to reach the team."
-      />
       <section aria-labelledby="check-ins" className="space-y-2">
         <h2 className="font-semibold" id="check-ins">
           Upcoming check-ins
@@ -135,7 +140,6 @@ export function Preferences() {
   }
   return (
     <>
-      <PageHeader title="Preferences" />
       <Card className="max-w-md">
         <CardContent className="space-y-4">
           <div className="space-y-1.5">

@@ -29,6 +29,9 @@ vi.mock("@/components/dashboard/task-status-chart", () => ({
 vi.mock("@/components/dashboard/tasks-table", () => ({
   TasksTable: () => <div>tasks table</div>,
 }));
+vi.mock("@/components/mentor-portal/mentor/support", () => ({
+  Support: () => <div>support section</div>,
+}));
 vi.mock("@/components/mentor-portal/mentor/training-home", () => ({
   TrainingHome: ({ base, projectId }: { base: string; projectId: string }) => (
     <div>
@@ -74,6 +77,33 @@ describe("the team's Home", () => {
     expect(screen.getByText("Team dashboard")).toBeTruthy();
     expect(screen.getByText("tasks table")).toBeTruthy();
     expect(screen.queryByText(/training hub/)).toBeNull();
+  });
+
+  it("shows a mentor their support (check-ins and channels) under the dashboard, once training is done", () => {
+    queries.set(ACCESS, {
+      isAdmin: false,
+      mentor: { id: "m1", timezone: null },
+      trainingFirst: false,
+    });
+    render_();
+    expect(screen.getByText("tasks table")).toBeTruthy();
+    expect(screen.getByText("support section")).toBeTruthy();
+  });
+
+  it("does not show support to people who are not mentors", () => {
+    queries.set(ACCESS, { isAdmin: false, mentor: null, trainingFirst: false });
+    render_();
+    expect(screen.queryByText("support section")).toBeNull();
+  });
+
+  it("does not show support while the training hub is Home", () => {
+    queries.set(ACCESS, {
+      isAdmin: false,
+      mentor: { id: "m1", timezone: null },
+      trainingFirst: true,
+    });
+    render_();
+    expect(screen.queryByText("support section")).toBeNull();
   });
 
   it("is always the dashboard for staff", () => {

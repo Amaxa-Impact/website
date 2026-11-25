@@ -6,7 +6,6 @@ import { useQuery } from "convex/react";
 import {
   GraduationCap,
   Layout,
-  ListChecks,
   MapIcon,
   PieChart,
   Settings,
@@ -19,7 +18,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarHeader,
   SidebarRail,
 } from "@amaxa/ui/sidebar";
 
@@ -27,7 +25,6 @@ import { roleLabel } from "~/lib/programs";
 import { useDashboardContext } from "../context";
 import { NavProjects } from "./nav-projects";
 import { NavUser } from "./nav-user";
-import { TeamDisplay } from "./team-switcher";
 
 export function AppSidebar({
   projectId,
@@ -35,70 +32,53 @@ export function AppSidebar({
 }: React.ComponentProps<typeof Sidebar> & { projectId: Id<"projects"> }) {
   const { userRole } = useDashboardContext();
   const { workspace } = useWorkspace();
-  const isCoach = userRole === "coach";
   const portalAccess = useQuery(api.mentorPortal.mentors.access, { projectId });
   const teamSettings = useTeamSettings(projectId);
-  // The program can switch the mentor portal off for its teams.
-  const showMentorPortal =
-    teamSettings.mentorPortalEnabled &&
-    (portalAccess?.isAdmin === true || Boolean(portalAccess?.mentor));
+  const base = `/${workspace.slug}/team/${projectId}`;
 
-  // Until the program starts a mentor's Home is their training hub.
-  const homeName =
-    portalAccess?.trainingFirst === true ? "Training Hub" : "Home";
-
+  // Everyone on a team gets Home and the Project Plan. Mentors also get the
+  // Mentor Hub, unless the program switched the mentor portal off. The names
+  // are the program's own.
   const links = [
-    {
-      name: homeName,
-      url: `/${workspace.slug}/team/${projectId}`,
-      icon: Layout,
-    },
-    {
-      name: "Tasks",
-      url: `/${workspace.slug}/team/${projectId}/tasks`,
-      icon: PieChart,
-    },
-    {
-      name: "My tasks",
-      url: `/${workspace.slug}/team/${projectId}/my-tasks`,
-      icon: ListChecks,
-    },
-    {
-      name: "Users",
-      url: `/${workspace.slug}/team/${projectId}/users`,
-      icon: MapIcon,
-    },
-    ...(showMentorPortal
+    { name: teamSettings.homeLabel, url: base, icon: Layout },
+    { name: teamSettings.planLabel, url: `${base}/tasks`, icon: PieChart },
+    ...(teamSettings.mentorPortalEnabled && portalAccess?.mentor
       ? [
           {
-            name: "Mentor portal",
-            url: `/${workspace.slug}/team/${projectId}/mentor-portal`,
+            name: teamSettings.hubLabel,
+            url: `${base}/mentor-portal`,
             icon: GraduationCap,
           },
         ]
       : []),
-    ...(isCoach
-      ? [
-          {
-            name: "Guided setup",
-            url: `/${workspace.slug}/team/${projectId}/setup`,
-            icon: Wand2,
-          },
-          {
-            name: "Settings",
-            url: `/${workspace.slug}/team/${projectId}/settings`,
-            icon: Settings,
-          },
-        ]
-      : []),
   ];
+
+  // Inviting mentors and mentees, assigning them, and the team's setup are an
+  // administrator's job, so they are listed for administrators only.
+  const adminLinks = portalAccess?.isAdmin
+    ? [
+        {
+          name: "Mentoring",
+          url: `${base}/mentor-portal/admin/logs`,
+          icon: GraduationCap,
+        },
+        { name: "Users", url: `${base}/users`, icon: MapIcon },
+        { name: "Guided setup", url: `${base}/setup`, icon: Wand2 },
+        { name: "Settings", url: `${base}/settings`, icon: Settings },
+      ]
+    : [];
+
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
-        <TeamDisplay />
-      </SidebarHeader>
       <SidebarContent>
-        <NavProjects projects={links} />
+        <NavProjects label="Team" projects={links} />
+        {adminLinks.length > 0 && (
+          <NavProjects
+            firstIsHome={false}
+            label="Admin"
+            projects={adminLinks}
+          />
+        )}
       </SidebarContent>
       <SidebarFooter>
         <div className="text-muted-foreground px-2 py-2 text-xs">

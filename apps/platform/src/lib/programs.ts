@@ -148,43 +148,45 @@ export function describeStaffing(staffing: {
 
 const MAX_LABEL_LENGTH = 30;
 
+/** The settings that are words: each can be renamed per program. */
+export const LABEL_KEYS = [
+  "coachLabel",
+  "memberLabel",
+  "homeLabel",
+  "planLabel",
+  "hubLabel",
+] as const;
+export type LabelKey = (typeof LABEL_KEYS)[number];
+
 /** A program's settings with every default filled in (programs.get). */
-export interface ResolvedSettings {
+export interface ResolvedSettings extends Record<LabelKey, string> {
   defaultTemplateId?: string;
   bufferMethod: "half" | "rss";
   safeRatio: number;
   mentorPortalEnabled: boolean;
-  coachLabel: string;
-  memberLabel: string;
 }
 
-export interface SettingsForm {
+export interface SettingsForm extends Record<LabelKey, string> {
   bufferMethod: "half" | "rss";
   /** Text, so a half-typed number is not lost. */
   safeRatio: string;
   mentorPortalEnabled: boolean;
-  coachLabel: string;
-  memberLabel: string;
   /** "" for none. */
   defaultTemplateId: string;
 }
 
-export interface StoredSettings {
+export interface StoredSettings extends Partial<Record<LabelKey, string>> {
   defaultTemplateId?: string;
   bufferMethod?: "half" | "rss";
   safeRatio?: number;
   mentorPortalEnabled?: boolean;
-  coachLabel?: string;
-  memberLabel?: string;
 }
 
 export type SettingsFormResult =
   | { ok: true; value: StoredSettings }
   | {
       ok: false;
-      errors: Partial<
-        Record<"safeRatio" | "coachLabel" | "memberLabel", string>
-      >;
+      errors: Partial<Record<"safeRatio" | LabelKey, string>>;
     };
 
 export function settingsToForm(resolved: ResolvedSettings): SettingsForm {
@@ -194,6 +196,9 @@ export function settingsToForm(resolved: ResolvedSettings): SettingsForm {
     mentorPortalEnabled: resolved.mentorPortalEnabled,
     coachLabel: resolved.coachLabel,
     memberLabel: resolved.memberLabel,
+    homeLabel: resolved.homeLabel,
+    planLabel: resolved.planLabel,
+    hubLabel: resolved.hubLabel,
     defaultTemplateId: resolved.defaultTemplateId ?? "",
   };
 }
@@ -204,9 +209,7 @@ export function settingsToForm(resolved: ResolvedSettings): SettingsForm {
  * that never changes a setting keeps following the defaults.
  */
 export function validateSettingsForm(form: SettingsForm): SettingsFormResult {
-  const errors: Partial<
-    Record<"safeRatio" | "coachLabel" | "memberLabel", string>
-  > = {};
+  const errors: Partial<Record<"safeRatio" | LabelKey, string>> = {};
 
   const safeRatio = Number(form.safeRatio);
   if (
@@ -217,13 +220,10 @@ export function validateSettingsForm(form: SettingsForm): SettingsFormResult {
     errors.safeRatio = "The safe ratio must be a number, 1 or more";
   }
 
-  const coachLabel = form.coachLabel.trim();
-  const memberLabel = form.memberLabel.trim();
-  if (coachLabel.length > MAX_LABEL_LENGTH) {
-    errors.coachLabel = `Keep it to ${MAX_LABEL_LENGTH} characters or fewer`;
-  }
-  if (memberLabel.length > MAX_LABEL_LENGTH) {
-    errors.memberLabel = `Keep it to ${MAX_LABEL_LENGTH} characters or fewer`;
+  for (const key of LABEL_KEYS) {
+    if (form[key].trim().length > MAX_LABEL_LENGTH) {
+      errors[key] = `Keep it to ${MAX_LABEL_LENGTH} characters or fewer`;
+    }
   }
 
   if (Object.keys(errors).length > 0) {
@@ -245,14 +245,11 @@ export function validateSettingsForm(form: SettingsForm): SettingsFormResult {
   ) {
     value.mentorPortalEnabled = form.mentorPortalEnabled;
   }
-  if (coachLabel !== "" && coachLabel !== DEFAULT_PROGRAM_SETTINGS.coachLabel) {
-    value.coachLabel = coachLabel;
-  }
-  if (
-    memberLabel !== "" &&
-    memberLabel !== DEFAULT_PROGRAM_SETTINGS.memberLabel
-  ) {
-    value.memberLabel = memberLabel;
+  for (const key of LABEL_KEYS) {
+    const label = form[key].trim();
+    if (label !== "" && label !== DEFAULT_PROGRAM_SETTINGS[key]) {
+      value[key] = label;
+    }
   }
   return { ok: true, value };
 }

@@ -169,6 +169,9 @@ describe("program settings form", () => {
     mentorPortalEnabled: true,
     coachLabel: "Coach",
     memberLabel: "Member",
+    homeLabel: "Home",
+    planLabel: "Project Plan",
+    hubLabel: "Mentor Hub",
   };
 
   it("starts from the program's resolved settings", () => {
@@ -180,6 +183,9 @@ describe("program settings form", () => {
       mentorPortalEnabled: true,
       coachLabel: "Coach",
       memberLabel: "Member",
+      homeLabel: "Home",
+      planLabel: "Project Plan",
+      hubLabel: "Mentor Hub",
       defaultTemplateId: "t1",
     });
     expect(settingsToForm(defaults).defaultTemplateId).toBe("");
@@ -238,14 +244,35 @@ describe("program settings form", () => {
     ).toEqual({ ok: true, value: { safeRatio: 1 } });
   });
 
+  it("stores a renamed sidebar item, and nothing for one left at its default", () => {
+    const result = validateSettingsForm({
+      ...settingsToForm(defaults),
+      planLabel: " Sprint Board ",
+      hubLabel: "Training",
+      homeLabel: "Home",
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: { planLabel: "Sprint Board", hubLabel: "Training" },
+    });
+  });
+
+  it("a blank sidebar name goes back to the default", () => {
+    expect(
+      validateSettingsForm({ ...settingsToForm(defaults), hubLabel: "  " }),
+    ).toEqual({ ok: true, value: {} });
+  });
+
   it("rejects labels over 30 characters", () => {
     const result = validateSettingsForm({
       ...settingsToForm(defaults),
       coachLabel: "x".repeat(31),
       memberLabel: "y".repeat(31),
+      hubLabel: "z".repeat(31),
     });
     expect(!result.ok && Object.keys(result.errors).sort()).toEqual([
       "coachLabel",
+      "hubLabel",
       "memberLabel",
     ]);
     expect(

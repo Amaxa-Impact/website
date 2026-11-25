@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { assertWorkspaceAdminAccess } from "@/lib/permissions/workspaces";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { fetchQuery } from "convex/nextjs";
 
@@ -45,6 +46,12 @@ export async function generateMetadata({
   }
 }
 
-export default function UsersPage() {
+/** Inviting and assigning people is for the organization's admins. */
+export default async function UsersPage({
+  params,
+}: {
+  params: Promise<{ workspace: string }>;
+}) {
+  await assertWorkspaceAdminAccess((await params).workspace);
   return <UsersPageContent />;
 }

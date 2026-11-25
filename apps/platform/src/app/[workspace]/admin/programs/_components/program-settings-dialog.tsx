@@ -73,6 +73,9 @@ function SettingsForm({
     safeRatio?: string;
     coachLabel?: string;
     memberLabel?: string;
+    homeLabel?: string;
+    planLabel?: string;
+    hubLabel?: string;
   }>({});
   const [isLoading, setIsLoading] = useState(false);
   const updateProgram = useMutation(api.programs.update);
@@ -197,6 +200,36 @@ function SettingsForm({
                 <p className="text-destructive text-xs">{errors.memberLabel}</p>
               )}
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-semibold">
+            Names in the team sidebar
+          </legend>
+          <div className="grid grid-cols-3 gap-4">
+            {(
+              [
+                ["homeLabel", "setting-home", "Home is called"],
+                ["planLabel", "setting-plan", "Project Plan is called"],
+                ["hubLabel", "setting-hub", "Mentor Hub is called"],
+              ] as const
+            ).map(([key, id, label]) => (
+              <div className="space-y-2" key={key}>
+                <label htmlFor={id} className="text-sm font-medium">
+                  {label}
+                </label>
+                <Input
+                  id={id}
+                  value={form[key]}
+                  onChange={(e) => set(key, e.target.value)}
+                  aria-invalid={errors[key] !== undefined}
+                />
+                {errors[key] && (
+                  <p className="text-destructive text-xs">{errors[key]}</p>
+                )}
+              </div>
+            ))}
           </div>
         </fieldset>
 

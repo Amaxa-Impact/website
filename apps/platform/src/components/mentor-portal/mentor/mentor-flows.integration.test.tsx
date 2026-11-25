@@ -15,7 +15,7 @@ import type { PortalValue } from "../shared";
 import { mondayOf } from "../admin/logs";
 import { parsePeople } from "../admin/people";
 import { PortalContext } from "../shared";
-import { PortalHome } from "./home";
+import { MentorSessions } from "./home";
 import { SessionLog } from "./session-log";
 import { formatInZone } from "./support";
 
@@ -83,7 +83,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("mentor home", () => {
+describe("mentor sessions", () => {
   const session = {
     id: "s1",
     assignmentId: "a1",
@@ -95,26 +95,6 @@ describe("mentor home", () => {
     overdue: false,
   };
 
-  it("leads with unfinished onboarding", () => {
-    queries.set("mentorPortal/assignments:myHome", {
-      sessions: [session],
-      assignments: [],
-    });
-    queries.set("mentorPortal/onboarding:myChecklist", {
-      modules: [
-        { id: "x", title: "Welcome", done: true },
-        { id: "y", title: "Listening", done: false },
-      ],
-      done: 1,
-      total: 2,
-    });
-    renderIn(<PortalHome />);
-    expect(screen.getByText("1 of 2 modules done")).toBeTruthy();
-    expect(
-      screen.getByRole("link", { name: "Continue: Listening" }),
-    ).toBeTruthy();
-  });
-
   it("then shows this week and what isn't logged", () => {
     queries.set("mentorPortal/assignments:myHome", {
       sessions: [
@@ -123,13 +103,10 @@ describe("mentor home", () => {
       ],
       assignments: [],
     });
-    queries.set("mentorPortal/onboarding:myChecklist", {
-      modules: [],
-      done: 0,
-      total: 0,
-    });
-    renderIn(<PortalHome />);
+    renderIn(<MentorSessions />);
+    // Training and greeting live elsewhere now: this tab is only the sessions.
     expect(screen.queryByText(/Finish your onboarding/)).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByText("Not logged yet")).toBeTruthy();
     expect(screen.getByText("This week")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Log session" })).toHaveLength(
@@ -138,7 +115,7 @@ describe("mentor home", () => {
   });
 
   it("sends staff who aren't mentors to the sessions view", () => {
-    renderIn(<PortalHome />, { ...portal, mentor: null, isAdmin: true });
+    renderIn(<MentorSessions />, { ...portal, mentor: null, isAdmin: true });
     expect(pushMock).toHaveBeenCalledWith(
       "/org/team/p1/mentor-portal/admin/logs",
     );

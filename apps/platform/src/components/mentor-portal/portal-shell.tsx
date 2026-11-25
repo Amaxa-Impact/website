@@ -14,9 +14,8 @@ import { Skeleton } from "@amaxa/ui/skeleton";
 import { NoAccess, PortalContext } from "./shared";
 
 const MENTOR_LINKS = [
-  { label: "Home", path: "" },
+  { label: "Sessions", path: "" },
   { label: "Training", path: "/onboarding" },
-  { label: "Support", path: "/support" },
   { label: "Preferences", path: "/preferences" },
 ];
 
@@ -105,17 +104,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <PortalContext.Provider value={value}>
       <div className="border-b">
-        <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 pt-3">
-          {access?.logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- stored logo, any host
-            <img alt="" className="h-7 w-auto" src={access.logoUrl} />
-          )}
-          <span className="font-semibold">
-            {access?.orgName ?? "Mentor portal"}
-          </span>
-        </div>
         <nav
-          aria-label="Mentor portal"
+          aria-label="Mentor hub"
           className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2"
         >
           {value.mentor && (

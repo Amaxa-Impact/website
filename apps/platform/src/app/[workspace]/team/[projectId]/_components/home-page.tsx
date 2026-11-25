@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useDashboardContext } from "@/components/dashboard/context";
 import { TaskStatusChart } from "@/components/dashboard/task-status-chart";
 import { TasksTable } from "@/components/dashboard/tasks-table";
+import { Support } from "@/components/mentor-portal/mentor/support";
 import { TrainingHome } from "@/components/mentor-portal/mentor/training-home";
 import { usePreloadedQuery, useQuery } from "convex/react";
 
@@ -70,6 +71,12 @@ export function HomePage({
       </div>
 
       <TasksTable projectId={project.id} />
+
+      {access?.mentor && (
+        <section aria-label="Support" className="flex flex-col gap-3">
+          <Support projectId={project.id} timezone={access.mentor.timezone} />
+        </section>
+      )}
     </div>
   );
 }

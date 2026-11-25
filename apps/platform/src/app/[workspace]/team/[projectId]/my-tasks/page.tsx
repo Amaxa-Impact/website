@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
-import { MyTasks } from "@/components/dashboard/my-tasks/my-tasks";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "My tasks",
-  description: "Your weekly update on the tasks you own",
-};
-
-export default function RouteComponent() {
-  return <MyTasks />;
+/** My tasks now lives on the Project Plan page, behind a switch. */
+export default async function RouteComponent({
+  params,
+}: {
+  params: Promise<{ workspace: string; projectId: string }>;
+}) {
+  const { workspace, projectId } = await params;
+  redirect(`/${workspace}/team/${projectId}/tasks?view=mine`);
 }

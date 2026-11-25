@@ -107,6 +107,29 @@ describe("a team's mentor portal navigation", () => {
     expect(labels).not.toContain("Onboarding");
   });
 
+  it("has just the tabs: Sessions, Training, Preferences, with no heading or Support", () => {
+    state.access = {
+      isAdmin: false,
+      mentor: { id: "m1" },
+      logoUrl: "https://logo/x.png",
+      orgName: "ámaxa",
+    };
+    const { container } = render(
+      <PortalShell>
+        <p>content</p>
+      </PortalShell>,
+    );
+    expect(links().map(([label]) => label)).toEqual([
+      "Sessions",
+      "Training",
+      "Preferences",
+    ]);
+    expect(screen.queryByText("Mentor portal")).toBeNull();
+    expect(screen.queryByText("ámaxa")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
   it("renders the page content", () => {
     render(
       <PortalShell>

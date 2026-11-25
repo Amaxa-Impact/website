@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { TasksFlowContent } from "@/components/dashboard/tasks-flow/tasks-flow-content";
+import { ProjectPlan } from "@/components/dashboard/project-plan";
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import { fetchQuery } from "convex/nextjs";
 
@@ -28,17 +28,17 @@ export async function generateMetadata({
     );
 
     return {
-      title: `Tasks - ${project.name}`,
+      title: `Project plan - ${project.name}`,
       description: `Manage and view tasks for ${project.name}`,
     };
   } catch {
     return {
-      title: "Tasks",
+      title: "Project plan",
       description: "Manage and view project tasks",
     };
   }
 }
 
 export default function RouteComponent() {
-  return <TasksFlowContent />;
+  return <ProjectPlan />;
 }
