@@ -3,9 +3,8 @@ import { withAuth } from "@workos-inc/authkit-nextjs";
 import { fetchQuery } from "convex/nextjs";
 
 import { api } from "@amaxa/backend/_generated/api";
-import { buttonVariants } from "@amaxa/ui/button";
 
-import { AcceptMentorInvite } from "./client";
+import { AcceptMentorInvite, ContinueLink } from "./client";
 
 export const metadata: Metadata = {
   title: "Mentor invitation",
@@ -60,13 +59,7 @@ export default async function Page({
             Hi {invite.name}. Sign in, or create an account, with{" "}
             <strong>{invite.email}</strong> to get started.
           </p>
-          {/* A full page load, so sign-in returns here afterwards. */}
-          <a
-            className={`${buttonVariants()} mt-6 w-full`}
-            href={`/mentor-invite/${token}/join`}
-          >
-            Continue
-          </a>
+          <ContinueLink token={token} />
         </div>
       </div>
     );

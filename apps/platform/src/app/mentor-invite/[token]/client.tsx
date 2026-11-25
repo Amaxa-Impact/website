@@ -7,6 +7,7 @@ import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 
 import { api } from "@amaxa/backend/_generated/api";
+import { buttonVariants } from "@amaxa/ui/button";
 
 /** Accepts as soon as the page opens, so joining takes no extra click. */
 export function AcceptMentorInvite({
@@ -67,5 +68,21 @@ export function AcceptMentorInvite({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The sign-in button. It is a client component because `buttonVariants` lives
+ * in a client module and cannot be called from the server page.
+ */
+export function ContinueLink({ token }: { token: string }) {
+  return (
+    // A full page load, so sign-in returns here afterwards.
+    <a
+      className={`${buttonVariants()} mt-6 w-full`}
+      href={`/mentor-invite/${token}/join`}
+    >
+      Continue
+    </a>
   );
 }

@@ -216,6 +216,58 @@ describe("invites", () => {
     ).rejects.toThrow(/different email/);
   });
 
+  describe("when the login token carries no email", () => {
+    // Real sign-in tokens may not include the email, so it is read from the
+    // saved user record instead.
+    async function invited() {
+      const env = await setup();
+      const mentorId = await env.lead.mutation(P.mentors.invite, {
+        projectId: env.projectId,
+        name: "ali",
+        email: "ali@x.org",
+        mentorType: "both",
+      });
+      const token = await env.t.run(async (ctx) =>
+        String((await ctx.db.get(mentorId))?.inviteToken),
+      );
+      const noEmail = env.t.withIdentity({ subject: "ali_auth" });
+      const saveUser = (email: string) =>
+        env.t.run((ctx) =>
+          ctx.db.insert("users", {
+            authId: "ali_auth",
+            email,
+            createdAt: 1,
+            updatedAt: 1,
+          }),
+        );
+      return { ...env, mentorId, token, noEmail, saveUser };
+    }
+
+    it("accepts when the saved user's email matches the invite", async () => {
+      const { t, mentorId, token, noEmail, saveUser } = await invited();
+      await saveUser("Ali@X.org");
+      await noEmail.mutation(P.mentors.acceptInvite, { token });
+      expect((await t.run((ctx) => ctx.db.get(mentorId)))?.status).toBe(
+        "active",
+      );
+    });
+
+    it("refuses when the saved user's email is different", async () => {
+      const { token, noEmail, saveUser } = await invited();
+      await saveUser("eve@x.org");
+      await expect(
+        noEmail.mutation(P.mentors.acceptInvite, { token }),
+      ).rejects.toThrow(/different email/);
+    });
+
+    it("refuses when there is no email to check at all", async () => {
+      const { token, noEmail } = await invited();
+      await expect(
+        noEmail.mutation(P.mentors.acceptInvite, { token }),
+      ).rejects.toThrow(/different email/);
+    });
+  });
+
   it("removal takes away the access the invite gave", async () => {
     const { t, lead, projectId, addMentor } = await setup();
     const { id, api: maya } = await addMentor("maya", "soft_skills");
