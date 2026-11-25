@@ -349,3 +349,36 @@ export const moveTrainingToPrograms = internalMutation({
     };
   },
 });
+
+/**
+ * Mentors and coaches are one kind of person. A mentor who joined before that
+ * was given the team's member role; this makes it coach, as joining now does.
+ * Only active mentors, and only where they are currently a member. Safe to run
+ * again. Run with `{ dryRun: true }` first.
+ *
+ *   npx convex run migrations:mentorsToCoaches '{"dryRun": true}'
+ *   npx convex run migrations:mentorsToCoaches
+ */
+export const mentorsToCoaches = internalMutation({
+  args: { dryRun: v.optional(v.boolean()) },
+  returns: v.object({ dryRun: v.boolean(), promoted: v.number() }),
+  handler: async (ctx, args) => {
+    const dryRun = args.dryRun ?? false;
+    const mentors = await ctx.db.query("mentors").collect();
+    let promoted = 0;
+    for (const mentor of mentors) {
+      if (mentor.status !== "active" || mentor.userId === undefined) continue;
+      const userId = mentor.userId;
+      const link = await ctx.db
+        .query("userToProject")
+        .withIndex("by_userId_and_projectId", (q) =>
+          q.eq("userId", userId).eq("projectId", mentor.projectId),
+        )
+        .unique();
+      if (link?.role !== "member") continue;
+      promoted++;
+      if (!dryRun) await ctx.db.patch(link._id, { role: "coach" });
+    }
+    return { dryRun, promoted };
+  },
+});

@@ -740,6 +740,9 @@ describe("a team reads its program's settings", () => {
       coachLabel: "Coach",
       memberLabel: "Member",
       mentorPortalEnabled: true,
+      homeLabel: "Home",
+      planLabel: "Project Plan",
+      hubLabel: "Mentor Hub",
     });
   });
 
@@ -754,7 +757,43 @@ describe("a team reads its program's settings", () => {
       coachLabel: "Coach",
       memberLabel: "Member",
       mentorPortalEnabled: true,
+      homeLabel: "Home",
+      planLabel: "Project Plan",
+      hubLabel: "Mentor Hub",
     });
+  });
+
+  it("returns the program's own names for the sidebar items, and falls back per item", async () => {
+    const env = await setup();
+    const programId = await env.asAdmin.mutation(api.programs.create, {
+      workspaceSlug: "naamal",
+      name: "Scrum training",
+      settings: {
+        planLabel: "  Sprint Board ",
+        hubLabel: "Training",
+        homeLabel: "   ",
+      },
+    });
+    await env.asAdmin.mutation(api.programs.assignProject, {
+      projectId: env.projectId,
+      programId,
+    });
+    expect(await settingsFor(env, env.asMember)).toMatchObject({
+      homeLabel: "Home",
+      planLabel: "Sprint Board",
+      hubLabel: "Training",
+    });
+  });
+
+  it("limits how long a sidebar name can be", async () => {
+    const env = await setup();
+    await expect(
+      env.asAdmin.mutation(api.programs.create, {
+        workspaceSlug: "naamal",
+        name: "X",
+        settings: { hubLabel: "x".repeat(31) },
+      }),
+    ).rejects.toThrow(/hubLabel/);
   });
 
   it("returns the program's labels and mentor-portal switch", async () => {
@@ -775,16 +814,16 @@ describe("a team reads its program's settings", () => {
     });
 
     // Only what a team needs: no program name, template or critical chain values.
-    expect(await settingsFor(env, env.asCoach)).toEqual({
+    const expected = {
       coachLabel: "Trainer",
       memberLabel: "Trainee",
       mentorPortalEnabled: false,
-    });
-    expect(await settingsFor(env, env.asMember)).toEqual({
-      coachLabel: "Trainer",
-      memberLabel: "Trainee",
-      mentorPortalEnabled: false,
-    });
+      homeLabel: "Home",
+      planLabel: "Project Plan",
+      hubLabel: "Mentor Hub",
+    };
+    expect(await settingsFor(env, env.asCoach)).toEqual(expected);
+    expect(await settingsFor(env, env.asMember)).toEqual(expected);
   });
 
   it("is readable by the team and its admins, and nobody else", async () => {

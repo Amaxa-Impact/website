@@ -7,7 +7,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { mutation, query } from "../_generated/server";
-import { canManageProject, requireAuth } from "../permissions";
+import { getEffectiveWorkspaceRole, requireAuth } from "../permissions";
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -25,6 +25,27 @@ export async function findActiveMentor(
   return mentor?.status === "active" ? mentor : null;
 }
 
+/**
+ * Whether someone administers a team's mentoring: the organization's owners and
+ * admins, and site admins. Mentors are team coaches, so being a coach does NOT
+ * make someone a mentoring admin: admins invite mentors and mentees and assign
+ * mentees to mentors.
+ */
+export async function isMentoringAdmin(
+  ctx: Ctx,
+  userId: string,
+  projectId: Id<"projects">,
+): Promise<boolean> {
+  const project = await ctx.db.get(projectId);
+  if (!project) return false;
+  const role = await getEffectiveWorkspaceRole(
+    ctx,
+    userId,
+    project.workspaceId as Id<"workspaces">,
+  );
+  return role === "owner" || role === "admin";
+}
+
 async function loadProject(ctx: Ctx, projectId: Id<"projects">) {
   const project = await ctx.db.get(projectId);
   if (!project) {
@@ -36,7 +57,7 @@ async function loadProject(ctx: Ctx, projectId: Id<"projects">) {
 async function asAdmin(ctx: Ctx, projectId: Id<"projects">) {
   const userId = await requireAuth(ctx);
   const project = await loadProject(ctx, projectId);
-  if (!(await canManageProject(ctx, userId, projectId))) {
+  if (!(await isMentoringAdmin(ctx, userId, projectId))) {
     throw new ConvexError("Only mentoring admins can do this");
   }
   return { userId, project };
@@ -56,7 +77,7 @@ async function asPortalUser(ctx: Ctx, projectId: Id<"projects">) {
   const userId = await requireAuth(ctx);
   const project = await loadProject(ctx, projectId);
   const [isAdmin, mentor] = await Promise.all([
-    canManageProject(ctx, userId, projectId),
+    isMentoringAdmin(ctx, userId, projectId),
     findActiveMentor(ctx, projectId, userId),
   ]);
   if (!isAdmin && !mentor) {

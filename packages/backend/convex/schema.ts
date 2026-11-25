@@ -122,6 +122,9 @@ export default defineSchema({
         mentorPortalEnabled: v.optional(v.boolean()),
         coachLabel: v.optional(v.string()),
         memberLabel: v.optional(v.string()),
+        homeLabel: v.optional(v.string()),
+        planLabel: v.optional(v.string()),
+        hubLabel: v.optional(v.string()),
       }),
     ),
     // Set on the program created for projects that existed before programs.

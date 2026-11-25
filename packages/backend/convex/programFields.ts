@@ -17,6 +17,10 @@ export const programSettingsValidator = v.object({
   mentorPortalEnabled: v.optional(v.boolean()),
   coachLabel: v.optional(v.string()),
   memberLabel: v.optional(v.string()),
+  // What the team sidebar calls its three items.
+  homeLabel: v.optional(v.string()),
+  planLabel: v.optional(v.string()),
+  hubLabel: v.optional(v.string()),
 });
 
 export type ProgramSettings = NonNullable<Doc<"programs">["settings"]>;
@@ -32,6 +36,9 @@ export const DEFAULT_PROGRAM_SETTINGS = {
   mentorPortalEnabled: true,
   coachLabel: "Coach",
   memberLabel: "Member",
+  homeLabel: "Home",
+  planLabel: "Project Plan",
+  hubLabel: "Mentor Hub",
 } as const;
 
 export const DEFAULT_PROGRAM_NAME = "Default program";
@@ -51,6 +58,9 @@ export interface ResolvedProgramSettings {
   mentorPortalEnabled: boolean;
   coachLabel: string;
   memberLabel: string;
+  homeLabel: string;
+  planLabel: string;
+  hubLabel: string;
 }
 
 /** A program's settings with every unset (or blank) value filled in. */
@@ -69,6 +79,11 @@ export function resolveProgramSettings(
       nonBlank(settings?.coachLabel) ?? DEFAULT_PROGRAM_SETTINGS.coachLabel,
     memberLabel:
       nonBlank(settings?.memberLabel) ?? DEFAULT_PROGRAM_SETTINGS.memberLabel,
+    homeLabel:
+      nonBlank(settings?.homeLabel) ?? DEFAULT_PROGRAM_SETTINGS.homeLabel,
+    planLabel:
+      nonBlank(settings?.planLabel) ?? DEFAULT_PROGRAM_SETTINGS.planLabel,
+    hubLabel: nonBlank(settings?.hubLabel) ?? DEFAULT_PROGRAM_SETTINGS.hubLabel,
   };
 }
 
@@ -110,6 +125,9 @@ export async function assertValidProgramSettings(
   for (const [field, value] of [
     ["coachLabel", settings.coachLabel],
     ["memberLabel", settings.memberLabel],
+    ["homeLabel", settings.homeLabel],
+    ["planLabel", settings.planLabel],
+    ["hubLabel", settings.hubLabel],
   ] as const) {
     if (value !== undefined && value.trim().length > MAX_LABEL_LENGTH) {
       throw new ConvexError(
@@ -139,13 +157,20 @@ export async function assertValidProgramSettings(
 export function normalizeProgramSettings(
   settings: ProgramSettings,
 ): ProgramSettings {
-  const { coachLabel, memberLabel, ...rest } = settings;
-  const coach = nonBlank(coachLabel);
-  const member = nonBlank(memberLabel);
+  const { coachLabel, memberLabel, homeLabel, planLabel, hubLabel, ...rest } =
+    settings;
+  const labels = {
+    coachLabel: nonBlank(coachLabel),
+    memberLabel: nonBlank(memberLabel),
+    homeLabel: nonBlank(homeLabel),
+    planLabel: nonBlank(planLabel),
+    hubLabel: nonBlank(hubLabel),
+  };
   return {
     ...rest,
-    ...(coach !== undefined ? { coachLabel: coach } : {}),
-    ...(member !== undefined ? { memberLabel: member } : {}),
+    ...Object.fromEntries(
+      Object.entries(labels).filter(([, value]) => value !== undefined),
+    ),
   };
 }
 

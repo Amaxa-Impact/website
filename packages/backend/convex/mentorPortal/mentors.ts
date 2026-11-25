@@ -4,18 +4,18 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { mutation, query } from "../_generated/server";
-import { canManageProject, requireAuth } from "../permissions";
+import { requireAuth } from "../permissions";
 import {
   adminMutation,
   adminQuery,
   findActiveMentor,
   inProject,
+  isMentoringAdmin,
   mentorMutation,
   requireText,
 } from "./access";
 import { modulesForMentor, modulesForProject } from "./trainingModules";
-import { todayUtc } from "./trainingProgress";
-import { cohortStarted } from "./trainingRules";
+import { mentorSessions } from "./trainingProgress";
 import { mentorTypeValidator } from "./validators";
 
 const INVITE_DAYS = 7;
@@ -63,7 +63,7 @@ export const access = query({
       return null;
     }
     const [isAdmin, mentor, settings] = await Promise.all([
-      canManageProject(ctx, identity.subject, projectId),
+      isMentoringAdmin(ctx, identity.subject, projectId),
       findActiveMentor(ctx, projectId, identity.subject),
       ctx.db
         .query("mentorPortalSettings")
@@ -79,17 +79,13 @@ export const access = query({
         logoUrl: null,
       };
     }
-    // A mentor who is not also staff sees their training, not the team
-    // dashboard, as the team's Home until the program starts.
-    const program =
-      project.programId === undefined
-        ? null
-        : await ctx.db.get(project.programId);
-    const trainingFirst =
-      mentor !== null &&
-      !isAdmin &&
-      program !== null &&
-      !cohortStarted(program.startDate, todayUtc());
+    // A mentor (who is not an admin) sees their training as the team's Home
+    // until they have finished every required session.
+    let trainingFirst = false;
+    if (mentor && !isAdmin) {
+      const sessions = await mentorSessions({ db: ctx.db, project, mentor });
+      trainingFirst = sessions.some((s) => s.required && !s.done);
+    }
     return {
       isAdmin,
       trainingFirst,
@@ -404,7 +400,8 @@ export const acceptInvite = mutation({
         workspaceId,
         userId,
         projectId: project._id,
-        role: "member",
+        // Mentors and coaches are one kind of person.
+        role: "coach",
       });
     }
 

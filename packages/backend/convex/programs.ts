@@ -39,6 +39,9 @@ const resolvedSettingsValidator = v.object({
   mentorPortalEnabled: v.boolean(),
   coachLabel: v.string(),
   memberLabel: v.string(),
+  homeLabel: v.string(),
+  planLabel: v.string(),
+  hubLabel: v.string(),
 });
 
 export const programSummaryValidator = v.object({
@@ -286,8 +289,9 @@ export const listAllTeams = workspaceQuery({
 });
 
 /**
- * What a team's own screens need from its program: the Coach and Member labels
- * and whether the mentor portal is on. Readable by the team (the rest of a
+ * What a team's own screens need from its program: the Coach and Member labels,
+ * the sidebar's Home / Project Plan / Mentor Hub names and whether the mentor
+ * portal is on. Readable by the team (the rest of a
  * program is an admin view). A team with no program yet gets the defaults.
  */
 export const settingsForTeam = query({
@@ -296,6 +300,9 @@ export const settingsForTeam = query({
     coachLabel: v.string(),
     memberLabel: v.string(),
     mentorPortalEnabled: v.boolean(),
+    homeLabel: v.string(),
+    planLabel: v.string(),
+    hubLabel: v.string(),
   }),
   handler: async (ctx, args) => {
     const userId = await requireAuth(ctx);
@@ -305,9 +312,22 @@ export const settingsForTeam = query({
     const program = project?.programId
       ? await ctx.db.get(project.programId)
       : null;
-    const { coachLabel, memberLabel, mentorPortalEnabled } =
-      resolveProgramSettings(program?.settings);
-    return { coachLabel, memberLabel, mentorPortalEnabled };
+    const {
+      coachLabel,
+      memberLabel,
+      mentorPortalEnabled,
+      homeLabel,
+      planLabel,
+      hubLabel,
+    } = resolveProgramSettings(program?.settings);
+    return {
+      coachLabel,
+      memberLabel,
+      mentorPortalEnabled,
+      homeLabel,
+      planLabel,
+      hubLabel,
+    };
   },
 });
 

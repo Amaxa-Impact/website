@@ -51,11 +51,15 @@ async function setup() {
         programId: otherProgramId,
         ...project,
       });
-      await ctx.db.insert("workspaceToUser", {
-        workspaceId,
-        userId: "org_admin",
-        role: "admin",
-      });
+      // `lead` runs the mentoring for the team, which is an admin's job: admins
+      // invite mentors and mentees and assign mentees to mentors.
+      for (const userId of ["org_admin", "lead"]) {
+        await ctx.db.insert("workspaceToUser", {
+          workspaceId,
+          userId,
+          role: "admin",
+        });
+      }
       await ctx.db.insert("userToProject", {
         workspaceId,
         userId: "lead",
@@ -173,7 +177,8 @@ describe("invites", () => {
         )
         .unique(),
     );
-    expect(access?.role).toBe("member");
+    // Mentors and coaches are one kind of person.
+    expect(access?.role).toBe("coach");
     await expect(
       as("maya").mutation(P.mentors.acceptInvite, { token }),
     ).rejects.toThrow(/already been used/);
@@ -1047,11 +1052,16 @@ describe("demo data", () => {
   it("builds a usable portal in its own project", async () => {
     const t = convexTest(schema, modules);
     await t.run(async (ctx) => {
-      await ctx.db.insert("workspaces", {
+      const workspaceId = await ctx.db.insert("workspaces", {
         name: "Org",
         slug: "org",
         createdBy: "owner",
         createdAt: 0,
+      });
+      await ctx.db.insert("workspaceToUser", {
+        workspaceId,
+        userId: "owner",
+        role: "owner",
       });
       await ctx.db.insert("users", {
         authId: "owner",
