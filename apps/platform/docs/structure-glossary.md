@@ -313,3 +313,29 @@ The team view is for mentors and team members. It is deliberately small.
 - **Admin home sidebar:** Programs, People, Templates, Settings, and for super
   admins All organizations and Applications. A program's sidebar is only the
   program (Home, Training Hub, Manage Users) and its teams.
+
+## Program Structure and sessions
+
+Under the Teams list on a program's Home, admins set the **Program Structure**:
+
+- **Length of program** and **how often it meets** (every N days, weeks or
+  months). The number of sessions is the length divided by the frequency, rounded
+  down, at least 1, at most 200 (a month counts as 30 days, a week as 7).
+  Setting it creates numbered sessions (no dates). Changing it adds sessions at the
+  end or removes them from the end; sessions that stay keep their content, and
+  removing sessions that have content asks for confirmation first.
+- **What a session is called** is white-label: "Session"/"Sessions" by default,
+  or "Meeting"/"Meetings" and so on. Standard titles follow a renamed word.
+- **Each session** has a title and two parts built from the same fields as a
+  Training Hub session (text with formatting, video, link, file, resources):
+  **Coaches only** and **Visible to everyone**. The coaches-only part is never
+  sent to team members.
+- **Session notes:** the admin sets the questions (long answer, short answer,
+  choose one, 1 to 5). After each session a coach writes **one note per team**;
+  any coach on the team can update it. Admins see each team's note when they
+  open the session.
+
+Who sees it: coaches see the full list under **Mentor Hub > Sessions** (both
+parts, and the note form; older per-mentee logs stay below it for coaches who
+have assignments). Team members see the shared part, only for sessions that have
+something shared, in a Sessions section on their Home.

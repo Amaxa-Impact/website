@@ -29,6 +29,9 @@ vi.mock("@/components/dashboard/task-status-chart", () => ({
 vi.mock("@/components/dashboard/tasks-table", () => ({
   TasksTable: () => <div>tasks table</div>,
 }));
+vi.mock("@/components/program-sessions/member-sessions", () => ({
+  MemberSessions: () => <div>member sessions</div>,
+}));
 vi.mock("@/components/mentor-portal/mentor/support", () => ({
   Support: () => <div>support section</div>,
 }));
@@ -88,6 +91,20 @@ describe("the team's Home", () => {
     render_();
     expect(screen.getByText("tasks table")).toBeTruthy();
     expect(screen.getByText("support section")).toBeTruthy();
+  });
+
+  it("shows team members the program's shared sessions, and coaches not (they have them in the Mentor Hub)", () => {
+    queries.set(ACCESS, { isAdmin: false, mentor: null, trainingFirst: false });
+    render_();
+    expect(screen.getByText("member sessions")).toBeTruthy();
+    cleanup();
+    queries.set(ACCESS, {
+      isAdmin: false,
+      mentor: { id: "m1", timezone: null },
+      trainingFirst: false,
+    });
+    render_();
+    expect(screen.queryByText("member sessions")).toBeNull();
   });
 
   it("does not show support to people who are not mentors", () => {

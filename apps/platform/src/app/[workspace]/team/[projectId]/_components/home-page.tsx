@@ -7,6 +7,7 @@ import { TaskStatusChart } from "@/components/dashboard/task-status-chart";
 import { TasksTable } from "@/components/dashboard/tasks-table";
 import { Support } from "@/components/mentor-portal/mentor/support";
 import { TrainingHome } from "@/components/mentor-portal/mentor/training-home";
+import { MemberSessions } from "@/components/program-sessions/member-sessions";
 import { usePreloadedQuery, useQuery } from "convex/react";
 
 import { api } from "@amaxa/backend/_generated/api";
@@ -71,6 +72,8 @@ export function HomePage({
       </div>
 
       <TasksTable projectId={project.id} />
+
+      {!access?.mentor && <MemberSessions projectId={project.id} />}
 
       {access?.mentor && (
         <section aria-label="Support" className="flex flex-col gap-3">

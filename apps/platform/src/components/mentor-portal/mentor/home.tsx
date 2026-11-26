@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CoachSessions } from "@/components/program-sessions/coach-sessions";
 import { IconCircleCheck } from "@tabler/icons-react";
 import { useQuery } from "convex/react";
 
@@ -11,7 +12,7 @@ import { buttonVariants } from "@amaxa/ui/button";
 import { Card, CardContent } from "@amaxa/ui/card";
 import { Skeleton } from "@amaxa/ui/skeleton";
 
-import { EmptyState, formatDay, usePortal, useToday } from "../shared";
+import { formatDay, usePortal, useToday } from "../shared";
 
 type Home = NonNullable<
   ReturnType<typeof useQuery<typeof api.mentorPortal.assignments.myHome>>
@@ -76,15 +77,15 @@ function MentorHome() {
     projectId,
     today,
   });
-  if (!home) {
-    return <Skeleton className="h-48 w-full" />;
-  }
 
-  const overdue = home.sessions.filter((s) => s.overdue);
-  const current = home.sessions.filter((s) => !s.overdue);
+  const overdue = home?.sessions.filter((s) => s.overdue) ?? [];
+  const current = home?.sessions.filter((s) => !s.overdue) ?? [];
 
   return (
     <>
+      <CoachSessions projectId={projectId} />
+
+      {/* Logs for individual mentees, for coaches who have assignments. */}
       {overdue.length > 0 && (
         <section aria-labelledby="not-logged" className="space-y-2">
           <h2 className="font-semibold" id="not-logged">
@@ -98,23 +99,18 @@ function MentorHome() {
         </section>
       )}
 
-      <section aria-labelledby="this-week" className="space-y-2">
-        <h2 className="font-semibold" id="this-week">
-          This week
-        </h2>
-        {current.length > 0 ? (
+      {current.length > 0 && (
+        <section aria-labelledby="this-week" className="space-y-2">
+          <h2 className="font-semibold" id="this-week">
+            This week
+          </h2>
           <ul className="space-y-2">
             {current.map((session) => (
               <SessionCard base={base} key={session.id} session={session} />
             ))}
           </ul>
-        ) : (
-          <EmptyState>
-            Your sessions will appear here once you've been assigned a mentee or
-            group.
-          </EmptyState>
-        )}
-      </section>
+        </section>
+      )}
     </>
   );
 }
