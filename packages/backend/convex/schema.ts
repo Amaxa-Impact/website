@@ -13,9 +13,16 @@ import {
   mentorTypeValidator,
   quizQuestionValidator,
   resourceValidator,
+  sessionContentValidator,
   trackValidator,
 } from "./mentorPortal/validators";
 import { bufferMethodValidator } from "./taskFields";
+
+const spanUnitValidator = v.union(
+  v.literal("days"),
+  v.literal("weeks"),
+  v.literal("months"),
+);
 
 export default defineSchema({
   siteUser: defineTable({
@@ -34,6 +41,31 @@ export default defineSchema({
   })
     .index("by_authId", ["authId"])
     .index("by_email", ["email"]),
+
+  // The sessions a program runs, numbered from 1. What is in `coachContent` is
+  // seen by coaches only; `sharedContent` is seen by everyone on a team.
+  programSessions: defineTable({
+    programId: v.id("programs"),
+    number: v.number(),
+    title: v.string(),
+    coachContent: v.optional(sessionContentValidator),
+    sharedContent: v.optional(sessionContentValidator),
+    updatedAt: v.number(),
+  }).index("by_program_and_number", ["programId", "number"]),
+
+  // A team's note on a session: one per team, written by its coaches in answer
+  // to the questions the program set.
+  programSessionNotes: defineTable({
+    programId: v.id("programs"),
+    sessionId: v.id("programSessions"),
+    projectId: v.id("projects"),
+    answers: v.array(logAnswerValidator),
+    savedBy: v.string(),
+    savedByName: v.string(),
+    savedAt: v.number(),
+  })
+    .index("by_project_and_session", ["projectId", "sessionId"])
+    .index("by_session", ["sessionId"]),
 
   // A person in a program, with their role there. They may not be on a team yet:
   // Manage Users assigns them to one. Team membership itself is userToProject.
@@ -150,6 +182,18 @@ export default defineSchema({
         homeLabel: v.optional(v.string()),
         planLabel: v.optional(v.string()),
         hubLabel: v.optional(v.string()),
+      }),
+    ),
+    // How the program runs: its length and how often it meets, which decide how
+    // many sessions it has (see programSessions), what it calls them, and the
+    // questions coaches answer after each one.
+    structure: v.optional(
+      v.object({
+        length: v.object({ value: v.number(), unit: spanUnitValidator }),
+        frequency: v.object({ value: v.number(), unit: spanUnitValidator }),
+        sessionLabel: v.optional(v.string()),
+        sessionsLabel: v.optional(v.string()),
+        noteQuestions: v.optional(v.array(logQuestionValidator)),
       }),
     ),
     // Set on the program created for projects that existed before programs.

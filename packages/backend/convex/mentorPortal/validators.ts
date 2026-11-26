@@ -96,3 +96,17 @@ export const guideSessionFields = {
   resources: v.string(),
   postActivities: v.string(),
 };
+
+/**
+ * What one part of a program session holds: text, a video, a link, a file and
+ * labelled resources. A session has one part for coaches only and one for
+ * everyone.
+ */
+export const sessionContentValidator = v.object({
+  body: v.optional(v.string()),
+  videoUrl: v.optional(v.string()),
+  linkUrl: v.optional(v.string()),
+  fileStorageId: v.optional(v.id("_storage")),
+  fileName: v.optional(v.string()),
+  resources: v.optional(v.array(resourceValidator)),
+});
