@@ -4,7 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { mutation, query } from "../_generated/server";
-import { requireAuth } from "../permissions";
+import { getSignedInEmail, requireAuth } from "../permissions";
 import {
   adminMutation,
   adminQuery,
@@ -342,16 +342,7 @@ export const acceptInvite = mutation({
   args: { token: v.string(), timezone: v.optional(v.string()) },
   handler: async (ctx, { token, timezone }) => {
     const userId = await requireAuth(ctx);
-    const identity = await ctx.auth.getUserIdentity();
-    // The login token may not carry the email; fall back to the saved user.
-    const signedInEmail =
-      identity?.email ??
-      (
-        await ctx.db
-          .query("users")
-          .withIndex("by_authId", (q) => q.eq("authId", userId))
-          .unique()
-      )?.email;
+    const signedInEmail = await getSignedInEmail(ctx);
     const mentor = await ctx.db
       .query("mentors")
       .withIndex("by_inviteToken", (q) => q.eq("inviteToken", token))
@@ -362,7 +353,7 @@ export const acceptInvite = mutation({
     if ((mentor.inviteExpiresAt ?? 0) < Date.now()) {
       throw new ConvexError("This invitation has expired");
     }
-    if (signedInEmail?.toLowerCase() !== mentor.email) {
+    if (signedInEmail !== mentor.email) {
       throw new ConvexError("This invitation was sent to a different email");
     }
     const project = await ctx.db.get(mentor.projectId);

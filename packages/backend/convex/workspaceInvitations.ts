@@ -7,8 +7,8 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { isSiteAdmin, requireAuth } from "./permissions";
 import { workspaceMutation, workspaceQuery } from "./custom";
+import { getSignedInEmail, isSiteAdmin, requireAuth } from "./permissions";
 
 function generateToken(): string {
   // Use crypto.randomUUID() for cryptographically secure token generation
@@ -39,13 +39,10 @@ export const listPendingForUser = query({
   args: {},
   returns: v.array(invitationWithWorkspaceValidator),
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    const email = identity?.email;
+    const email = await getSignedInEmail(ctx);
     if (!email) {
       return [];
     }
-
-    
 
     const invitations = await ctx.db
       .query("workspaceInvitations")
@@ -57,9 +54,9 @@ export const listPendingForUser = query({
     );
 
     const results: {
-      _id: typeof pendingInvitations[number]["_id"];
+      _id: (typeof pendingInvitations)[number]["_id"];
       _creationTime: number;
-      workspaceId: typeof pendingInvitations[number]["workspaceId"];
+      workspaceId: (typeof pendingInvitations)[number]["workspaceId"];
       email: string;
       role: "admin" | "member";
       invitedBy: string;
@@ -98,9 +95,9 @@ export const acceptInvitation = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await requireAuth(ctx);
-    const identity = await ctx.auth.getUserIdentity();
+    const signedInEmail = await getSignedInEmail(ctx);
 
-    if (!identity?.email) {
+    if (!signedInEmail) {
       throw new ConvexError("User email not found");
     }
 
@@ -109,7 +106,7 @@ export const acceptInvitation = mutation({
       throw new ConvexError("Invitation not found");
     }
 
-    if (invitation.email.toLowerCase() !== identity.email.toLowerCase()) {
+    if (invitation.email.toLowerCase() !== signedInEmail) {
       throw new ConvexError("This invitation is not for you");
     }
 
@@ -158,9 +155,9 @@ export const declineInvitation = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     await requireAuth(ctx);
-    const identity = await ctx.auth.getUserIdentity();
+    const signedInEmail = await getSignedInEmail(ctx);
 
-    if (!identity?.email) {
+    if (!signedInEmail) {
       throw new ConvexError("User email not found");
     }
 
@@ -169,7 +166,7 @@ export const declineInvitation = mutation({
       throw new ConvexError("Invitation not found");
     }
 
-    if (invitation.email.toLowerCase() !== identity.email.toLowerCase()) {
+    if (invitation.email.toLowerCase() !== signedInEmail) {
       throw new ConvexError("This invitation is not for you");
     }
 
@@ -386,9 +383,9 @@ export const acceptByToken = mutation({
   }),
   handler: async (ctx, args) => {
     const userId = await requireAuth(ctx);
-    const identity = await ctx.auth.getUserIdentity();
+    const signedInEmail = await getSignedInEmail(ctx);
 
-    if (!identity?.email) {
+    if (!signedInEmail) {
       return { success: false, error: "User email not found" };
     }
 
@@ -401,7 +398,7 @@ export const acceptByToken = mutation({
       return { success: false, error: "Invitation not found" };
     }
 
-    if (invitation.email.toLowerCase() !== identity.email.toLowerCase()) {
+    if (invitation.email.toLowerCase() !== signedInEmail) {
       return {
         success: false,
         error: "This invitation was sent to a different email address",

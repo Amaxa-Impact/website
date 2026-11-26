@@ -24,6 +24,26 @@ export async function requireAuth(
   return identity.subject;
 }
 
+/**
+ * The signed-in person's email, lowercased, or null. The login token may not
+ * carry the email, so this falls back to the user record saved at sign-in.
+ */
+export async function getSignedInEmail(
+  ctx: QueryCtx | MutationCtx,
+): Promise<string | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const email =
+    identity.email ??
+    (
+      await ctx.db
+        .query("users")
+        .withIndex("by_authId", (q) => q.eq("authId", identity.subject))
+        .unique()
+    )?.email;
+  return email?.toLowerCase() ?? null;
+}
+
 export async function getUserRole(
   ctx: QueryCtx | MutationCtx,
   userId: string,
