@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { requireSiteAdmin } from "@/lib/auth/dal";
 
 import { WorkspaceUsersClient } from "./client";
 
 export const metadata: Metadata = {
-  title: "Organization People",
-  description: "Manage organization members and invitations",
+  title: "People",
+  description: "Everyone in the organization, across all programs",
 };
 
-export default async function WorkspaceUsersPage() {
-  await requireSiteAdmin();
-
+// The admin layout already limits this to the organization's admins.
+export default function WorkspaceUsersPage() {
   return <WorkspaceUsersClient />;
 }

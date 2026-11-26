@@ -143,11 +143,9 @@ describe("inviting people to a program", () => {
             (i) => i.email === email,
           )?.token,
       );
-      await env
-        .as(subject)
-        .mutation(api.workspaceInvitations.acceptByToken, {
-          token: must(token),
-        });
+      await env.as(subject).mutation(api.workspaceInvitations.acceptByToken, {
+        token: must(token),
+      });
     }
     const people = await list(env);
     const by = (email: string) => people.find((p) => p.email === email);
@@ -602,6 +600,41 @@ describe("everyone in the organization", () => {
         invitationId: invitation._id,
       });
     expect((await list(env))[0]).toMatchObject({ teamId: env.t1 });
+  });
+
+  it("offers the active programs with their words for coach and member, and their teams", async () => {
+    const env = await setup();
+    await env.t.run((ctx) =>
+      ctx.db.patch(env.programB, {
+        settings: { coachLabel: "Trainer", memberLabel: "Trainee" },
+      }),
+    );
+    const archived = await env.t.run((ctx) =>
+      ctx.db.insert("programs", {
+        workspaceId: env.org,
+        name: "Old",
+        status: "archived",
+        createdBy: "org_admin",
+        createdAt: 0,
+      }),
+    );
+    expect(archived).toBeTruthy();
+    const options = await env.admin.query(PP.programOptions, {
+      workspaceSlug: "amaxa",
+    });
+    expect(options.map((o) => o.name)).toEqual([
+      "Fall Cohort",
+      "Undergraduate Research",
+    ]);
+    expect(options[0]).toMatchObject({
+      coachLabel: "Coach",
+      memberLabel: "Member",
+    });
+    expect(options[0]?.teams.map((t) => t.name)).toEqual(["Team 1", "Team 2"]);
+    expect(options[1]).toMatchObject({
+      coachLabel: "Trainer",
+      memberLabel: "Trainee",
+    });
   });
 
   it("is for organization admins of that organization", async () => {

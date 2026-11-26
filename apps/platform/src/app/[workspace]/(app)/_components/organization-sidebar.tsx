@@ -34,7 +34,6 @@ import {
 } from "@amaxa/ui/sidebar";
 
 import { useAuthContext } from "~/lib/auth/auth-context";
-import { isOrganizationAdmin } from "~/lib/landing";
 
 interface NavLinkProps {
   href: string;
@@ -57,22 +56,24 @@ function NavLink({ href, label, icon, active }: NavLinkProps) {
 }
 
 /**
- * The sidebar for pages that sit under an organization but above a team:
- * a program's page, and the organization's page for people who are only on
- * teams. On a program's page it lists that program's teams and, for admins,
- * links to the organization's own admin pages.
+ * The sidebar for pages that sit under an organization but above a team.
+ *  - A program's pages: the program (Home, Training Hub, Manage Users) and its
+ *    teams.
+ *  - The admin home (the organization's own pages): Programs, People,
+ *    Templates and Settings, and for super admins the Super admin group.
+ *  - The organization's page for people who are only on teams: their teams.
  */
 export function OrganizationSidebar() {
-  const { workspace, userRole } = useWorkspace();
+  const { workspace } = useWorkspace();
   const { isAdmin: isSuperAdmin } = useAuthContext();
   const { programId } = useParams<{ programId?: string }>();
   const pathname = usePathname();
 
-  const isOrgAdmin = isSuperAdmin || isOrganizationAdmin(userRole);
   const inProgram = programId !== undefined;
 
   const baseUrl = `/${workspace.slug}`;
   const adminUrl = `${baseUrl}/admin`;
+  const inAdmin = !inProgram && pathname.startsWith(adminUrl);
   const homeUrl = inProgram ? `${baseUrl}/program/${programId}` : baseUrl;
 
   // On a program's page: that program's teams. Elsewhere: the person's own
@@ -85,11 +86,13 @@ export function OrganizationSidebar() {
     api.projects.listForUser,
     inProgram ? "skip" : {},
   );
-  const teams = inProgram
-    ? programTeams?.map((team) => ({ id: team.projectId, name: team.name }))
-    : myProjects
-        ?.filter((project) => project.workspaceId === workspace.id)
-        .map((project) => ({ id: project._id, name: project.name }));
+  const teams = inAdmin
+    ? undefined
+    : inProgram
+      ? programTeams?.map((team) => ({ id: team.projectId, name: team.name }))
+      : myProjects
+          ?.filter((project) => project.workspaceId === workspace.id)
+          .map((project) => ({ id: project._id, name: project.name }));
 
   return (
     <Sidebar collapsible="icon">
@@ -99,7 +102,7 @@ export function OrganizationSidebar() {
             <Link
               aria-label="Back to your programs"
               className="flex items-center gap-2"
-              href="/"
+              href={inAdmin && isSuperAdmin ? "/workspaces" : "/"}
             >
               <SidebarMenuButton tooltip="Back to your programs">
                 <ArrowLeft />
@@ -110,98 +113,108 @@ export function OrganizationSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>
-            {inProgram ? "Program" : "Organization"}
-          </SidebarGroupLabel>
-          <SidebarMenu>
-            <NavLink
-              href={homeUrl}
-              label="Home"
-              icon={<Home />}
-              active={pathname === homeUrl}
-            />
-            {inProgram && (
+        {inAdmin ? (
+          <SidebarGroup>
+            <SidebarGroupLabel>Organization</SidebarGroupLabel>
+            <SidebarMenu>
               <NavLink
-                href={`${homeUrl}/training`}
-                label="Training Hub"
-                icon={<GraduationCap />}
-                active={pathname.startsWith(`${homeUrl}/training`)}
+                href={`${adminUrl}/programs`}
+                label="Programs"
+                icon={<LayoutList />}
+                active={
+                  pathname.startsWith(`${adminUrl}/programs`) ||
+                  pathname.startsWith(`${adminUrl}/teams`)
+                }
               />
-            )}
-          </SidebarMenu>
-        </SidebarGroup>
-
-        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel>Teams</SidebarGroupLabel>
-          <SidebarMenu>
-            {teams === undefined ? (
-              <SidebarMenuItem>
-                <SidebarMenuButton disabled>
-                  <FolderKanban />
-                  <span className="text-muted-foreground">Loading…</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ) : teams.length === 0 ? (
-              <SidebarMenuItem>
-                <SidebarMenuButton disabled>
-                  <FolderKanban />
-                  <span className="text-muted-foreground">No teams</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ) : (
-              teams.map((team) => {
-                const url = `${baseUrl}/team/${team.id}`;
-                return (
-                  <NavLink
-                    key={team.id}
-                    href={url}
-                    label={team.name}
-                    icon={<FolderKanban />}
-                    active={pathname.startsWith(url)}
-                  />
-                );
-              })
-            )}
-          </SidebarMenu>
-        </SidebarGroup>
-
-        {inProgram && isOrgAdmin && (
+              <NavLink
+                href={`${adminUrl}/users`}
+                label="People"
+                icon={<Users />}
+                active={pathname.startsWith(`${adminUrl}/users`)}
+              />
+              <NavLink
+                href={`${adminUrl}/templates`}
+                label="Templates"
+                icon={<LayoutTemplate />}
+                active={pathname.startsWith(`${adminUrl}/templates`)}
+              />
+              <NavLink
+                href={`${adminUrl}/settings`}
+                label="Settings"
+                icon={<Settings />}
+                active={pathname.startsWith(`${adminUrl}/settings`)}
+              />
+            </SidebarMenu>
+          </SidebarGroup>
+        ) : (
           <>
-            <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>Organization</SidebarGroupLabel>
+              <SidebarGroupLabel>
+                {inProgram ? "Program" : "Organization"}
+              </SidebarGroupLabel>
               <SidebarMenu>
                 <NavLink
-                  href={`${adminUrl}/programs`}
-                  label="All programs"
-                  icon={<LayoutList />}
-                  active={pathname.startsWith(`${adminUrl}/programs`)}
+                  href={homeUrl}
+                  label="Home"
+                  icon={<Home />}
+                  active={pathname === homeUrl}
                 />
-                <NavLink
-                  href={`${adminUrl}/users`}
-                  label="People"
-                  icon={<Users />}
-                  active={pathname.startsWith(`${adminUrl}/users`)}
-                />
-                <NavLink
-                  href={`${adminUrl}/templates`}
-                  label="Templates"
-                  icon={<LayoutTemplate />}
-                  active={pathname.startsWith(`${adminUrl}/templates`)}
-                />
-                <NavLink
-                  href={`${adminUrl}/settings`}
-                  label="Settings"
-                  icon={<Settings />}
-                  active={pathname.startsWith(`${adminUrl}/settings`)}
-                />
+                {inProgram && (
+                  <>
+                    <NavLink
+                      href={`${homeUrl}/training`}
+                      label="Training Hub"
+                      icon={<GraduationCap />}
+                      active={pathname.startsWith(`${homeUrl}/training`)}
+                    />
+                    <NavLink
+                      href={`${homeUrl}/users`}
+                      label="Manage Users"
+                      icon={<Users />}
+                      active={pathname.startsWith(`${homeUrl}/users`)}
+                    />
+                  </>
+                )}
+              </SidebarMenu>
+            </SidebarGroup>
+
+            <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+              <SidebarGroupLabel>Teams</SidebarGroupLabel>
+              <SidebarMenu>
+                {teams === undefined ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton disabled>
+                      <FolderKanban />
+                      <span className="text-muted-foreground">Loading…</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : teams.length === 0 ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton disabled>
+                      <FolderKanban />
+                      <span className="text-muted-foreground">No teams</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : (
+                  teams.map((team) => {
+                    const url = `${baseUrl}/team/${team.id}`;
+                    return (
+                      <NavLink
+                        key={team.id}
+                        href={url}
+                        label={team.name}
+                        icon={<FolderKanban />}
+                        active={pathname.startsWith(url)}
+                      />
+                    );
+                  })
+                )}
               </SidebarMenu>
             </SidebarGroup>
           </>
         )}
 
-        {isSuperAdmin && (
+        {isSuperAdmin && (inAdmin || !inProgram) && (
           <>
             <SidebarSeparator />
             <SidebarGroup>

@@ -21,8 +21,6 @@ const MENTOR_LINKS = [
 
 const ADMIN_LINKS = [
   { label: "Sessions", path: "/admin/logs" },
-  { label: "Mentors", path: "/admin/mentors" },
-  { label: "Mentees", path: "/admin/people" },
   { label: "Assignments", path: "/admin/assignments" },
   { label: "Guides", path: "/admin/guides" },
   { label: "Check-ins", path: "/admin/check-ins" },

@@ -1,36 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import { InvitePeopleForm } from "@/components/people/invite-people-form";
 import { useWorkspace } from "@/components/workspace/context";
-import {
-  IconClock,
-  IconDotsVertical,
-  IconMail,
-  IconPlus,
-  IconRefresh,
-  IconTrash,
-  IconUsers,
-} from "@tabler/icons-react";
-import { useForm } from "@tanstack/react-form";
-import { type } from "arktype";
+import { IconDotsVertical, IconPlus, IconUsers } from "@tabler/icons-react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 
-import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
 import { cn } from "@amaxa/ui";
 import { Badge } from "@amaxa/ui/badge";
 import { Button } from "@amaxa/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@amaxa/ui/card";
+import { confirmDialog } from "@amaxa/ui/confirm-dialog";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@amaxa/ui/dialog";
 import {
   DropdownMenu,
@@ -39,15 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@amaxa/ui/dropdown-menu";
-import { Field, FieldContent, FieldError, FieldLabel } from "@amaxa/ui/field";
-import { Input } from "@amaxa/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@amaxa/ui/select";
+import { Skeleton } from "@amaxa/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -56,676 +36,258 @@ import {
   TableHeader,
   TableRow,
 } from "@amaxa/ui/table";
-import { Textarea } from "@amaxa/ui/textarea";
 
 import { AdminContainer } from "../_components/admin-container";
 
-type WorkspaceRole = "owner" | "admin" | "member";
+type OrganizationRole = "owner" | "admin" | "member";
 
-const roleBadgeStyles: Record<WorkspaceRole, string> = {
+const roleBadgeStyles: Record<OrganizationRole, string> = {
   owner: "bg-coral-dark-0 text-coral-dark-700",
   admin: "bg-info-soft text-info",
   member: "bg-neutral-soft text-neutral",
 };
 
-// Passed to the role Selects so the trigger shows "Member", not "member".
-const inviteRoleItems = [
-  { value: "member", label: "Member" },
-  { value: "admin", label: "Admin" },
-] as const;
+const errorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_HEADER_CANDIDATES = new Set([
-  "email",
-  "e-mail",
-  "email address",
-  "e-mail address",
-]);
-
-function splitDelimitedRow(row: string): string[] {
-  if (!row.includes(",") && row.includes("\t")) {
-    return row.split("\t").map((cell) => cell.trim());
-  }
-
-  const cells: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let index = 0; index < row.length; index += 1) {
-    const char = row[index];
-
-    if (char === '"') {
-      if (inQuotes && row[index + 1] === '"') {
-        current += '"';
-        index += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-      continue;
-    }
-
-    if (char === "," && !inQuotes) {
-      cells.push(current.trim());
-      current = "";
-      continue;
-    }
-
-    current += char;
-  }
-
-  cells.push(current.trim());
-  return cells;
-}
-
-function parseInvitationCsv(csvInput: string): {
-  emails: string[];
-  invalidRows: number[];
-  duplicateCount: number;
-} {
-  const rows = csvInput.split(/\r?\n/);
-  const firstContentRow = rows.findIndex((row) => row.trim().length > 0);
-
-  if (firstContentRow === -1) {
-    return { emails: [], invalidRows: [], duplicateCount: 0 };
-  }
-
-  const headerRow = rows[firstContentRow] ?? "";
-  const firstCells = splitDelimitedRow(headerRow).map((cell) =>
-    cell.toLowerCase().replace(/\s+/g, " ").trim(),
-  );
-  const emailColumnIndex = firstCells.findIndex((cell) =>
-    EMAIL_HEADER_CANDIDATES.has(cell),
-  );
-
-  const sourceColumnIndex = emailColumnIndex >= 0 ? emailColumnIndex : 0;
-  const startRow =
-    emailColumnIndex >= 0 ? firstContentRow + 1 : firstContentRow;
-
-  const seen = new Set<string>();
-  const emails: string[] = [];
-  const invalidRows: number[] = [];
-  let duplicateCount = 0;
-
-  for (let rowIndex = startRow; rowIndex < rows.length; rowIndex += 1) {
-    const row = rows[rowIndex];
-    if (!row || row.trim().length === 0) {
-      continue;
-    }
-
-    const cells = splitDelimitedRow(row);
-    const candidate = (cells[sourceColumnIndex] ?? cells[0] ?? "")
-      .replace(/^['"]|['"]$/g, "")
-      .trim()
-      .toLowerCase();
-
-    if (!EMAIL_REGEX.test(candidate)) {
-      invalidRows.push(rowIndex + 1);
-      continue;
-    }
-
-    if (seen.has(candidate)) {
-      duplicateCount += 1;
-      continue;
-    }
-
-    seen.add(candidate);
-    emails.push(candidate);
-  }
-
-  return {
-    emails,
-    invalidRows,
-    duplicateCount,
-  };
-}
-
+/**
+ * Everyone in the organization, across all programs: who they are, their role
+ * in the organization, and which programs and teams they are in. Invite people
+ * here by choosing a program and a role, one by one or from a CSV.
+ */
 export function WorkspaceUsersClient() {
   const { workspace } = useWorkspace();
-  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
-
-  return (
-    <AdminContainer
-      title="People"
-      description={`Manage members and invitations for ${workspace.name}`}
-      actions={
-        <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
-          <DialogTrigger
-            render={
-              <Button size="sm">
-                <IconPlus className="size-4" />
-                Invite User
-              </Button>
-            }
-          />
-          <DialogContent>
-            <InviteUserDialog
-              workspaceSlug={workspace.slug}
-              onSuccess={(message) => {
-                setInviteDialogOpen(false);
-                toast.success(message ?? "Invitation sent successfully");
-              }}
-            />
-          </DialogContent>
-        </Dialog>
-      }
-    >
-      <MembersTable workspaceSlug={workspace.slug} />
-      <PendingInvitationsTable workspaceSlug={workspace.slug} />
-    </AdminContainer>
-  );
-}
-
-function MembersTable({ workspaceSlug }: { workspaceSlug: string }) {
-  const members = useQuery(api.workspaceToUser.listUsersForWorkspace, {
-    workspaceSlug,
+  const people = useQuery(api.programPeople.listOrganization, {
+    workspaceSlug: workspace.slug,
   });
   const updateRole = useMutation(api.workspaceToUser.updateRole);
   const removeUser = useMutation(api.workspaceToUser.removeUser);
-
-  if (!members) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <IconUsers className="h-5 w-5" />
-            Members
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-muted-foreground py-8 text-center">
-            Loading members...
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const handleRoleChange = async (userId: string, newRole: WorkspaceRole) => {
-    try {
-      await updateRole({ workspaceSlug, userId, role: newRole });
-      toast.success("Role updated");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to update role",
-      );
-    }
-  };
-
-  const handleRemove = async (userId: string) => {
-    try {
-      await removeUser({ workspaceSlug, userId });
-      toast.success("User removed");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to remove user",
-      );
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <IconUsers className="size-5" />
-          Members ({members.length})
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>User ID</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead className="w-[50px]" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.map((member) => (
-              <TableRow key={member._id}>
-                <TableCell className="font-mono text-sm">
-                  {member.userId}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant="secondary"
-                    className={cn(roleBadgeStyles[member.role])}
-                  >
-                    {member.role}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={() => (
-                        <Button variant="ghost" size="icon">
-                          <IconDotsVertical className="h-4 w-4" />
-                        </Button>
-                      )}
-                    />
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => handleRoleChange(member.userId, "admin")}
-                        disabled={member.role === "admin"}
-                      >
-                        Make Admin
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          handleRoleChange(member.userId, "member")
-                        }
-                        disabled={member.role === "member"}
-                      >
-                        Make Member
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => handleRemove(member.userId)}
-                        className="text-destructive focus:text-destructive"
-                        disabled={member.role === "owner"}
-                      >
-                        <IconTrash className="mr-2 h-4 w-4" />
-                        Remove
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
-}
-
-function PendingInvitationsTable({ workspaceSlug }: { workspaceSlug: string }) {
-  const invitations = useQuery(
-    api.workspaceInvitations.listPendingForWorkspace,
-    {
-      workspaceSlug,
-    },
+  const resendInvitation = useMutation(
+    api.workspaceInvitations.resendInvitation,
   );
   const revokeInvitation = useMutation(
     api.workspaceInvitations.revokeInvitation,
   );
-  const resendInvitation = useMutation(
-    api.workspaceInvitations.resendInvitation,
-  );
+  const [inviting, setInviting] = useState(false);
 
-  if (!invitations || invitations.length === 0) {
-    return null;
-  }
-
-  const handleRevoke = async (invitationId: Id<"workspaceInvitations">) => {
+  const run = async (work: Promise<unknown>, success: string, fail: string) => {
     try {
-      await revokeInvitation({ invitationId });
-      toast.success("Invitation revoked");
+      await work;
+      toast.success(success);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to revoke invitation",
-      );
-    }
-  };
-
-  const handleResend = async (invitationId: Id<"workspaceInvitations">) => {
-    try {
-      await resendInvitation({ invitationId });
-      toast.success("Invitation resent");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to resend invitation",
-      );
+      toast.error(errorMessage(error, fail));
     }
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <IconMail className="h-5 w-5" />
-          Pending Invitations ({invitations.length})
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead className="w-12.5" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invitations.map((invitation) => (
-              <TableRow key={invitation._id}>
-                <TableCell className="font-medium">
-                  {invitation.email}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant="secondary"
-                    className={cn(roleBadgeStyles[invitation.role])}
-                  >
-                    {invitation.role}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <div className="text-muted-foreground flex items-center gap-1 text-sm">
-                    <IconClock className="h-3 w-3" />
-                    {formatExpiry(invitation.expiresAt)}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={<Button variant="ghost" size="icon" />}
-                    >
-                      <IconDotsVertical className="h-4 w-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => handleResend(invitation._id)}
-                      >
-                        <IconRefresh className="mr-2 h-4 w-4" />
-                        Resend
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => handleRevoke(invitation._id)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <IconTrash className="mr-2 h-4 w-4" />
-                        Revoke
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
-}
-
-function formatExpiry(expiresAt: number): string {
-  const now = Date.now();
-  const diff = expiresAt - now;
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-
-  if (days > 0) {
-    return `${days}d ${hours}h`;
-  }
-  if (hours > 0) {
-    return `${hours}h`;
-  }
-  return "< 1h";
-}
-
-const inviteSchema = type({
-  email: "string.email",
-  role: "'admin' | 'member'",
-});
-
-function InviteUserDialog({
-  workspaceSlug,
-  onSuccess,
-}: {
-  workspaceSlug: string;
-  onSuccess: (message?: string) => void;
-}) {
-  const createInvitation = useMutation(
-    api.workspaceInvitations.createInvitation,
-  );
-  const [csvInput, setCsvInput] = useState("");
-  const [csvRole, setCsvRole] = useState<"admin" | "member">("member");
-  const [isBulkInviting, setIsBulkInviting] = useState(false);
-
-  const form = useForm({
-    defaultValues: {
-      email: "",
-      role: "member" as "admin" | "member",
-    },
-    validators: {
-      onChange: inviteSchema,
-    },
-    onSubmit: async ({ value }) => {
-      try {
-        await createInvitation({
-          workspaceSlug,
-          email: value.email.trim(),
-          role: value.role,
-        });
-        form.reset();
-        onSuccess();
-      } catch (error) {
-        console.error(error);
+    <AdminContainer
+      actions={
+        <Button onClick={() => setInviting(true)} size="sm" type="button">
+          <IconPlus className="size-4" />
+          Invite User
+        </Button>
       }
-    },
-  });
-
-  const handleBulkInvite = async () => {
-    const parsed = parseInvitationCsv(csvInput);
-
-    if (parsed.emails.length === 0) {
-      const invalidNote =
-        parsed.invalidRows.length > 0
-          ? ` Found ${parsed.invalidRows.length} invalid row${parsed.invalidRows.length === 1 ? "" : "s"}.`
-          : "";
-      toast.error(`No valid emails found in CSV.${invalidNote}`);
-      return;
-    }
-
-    setIsBulkInviting(true);
-    let sentCount = 0;
-    const failures: string[] = [];
-
-    try {
-      for (const email of parsed.emails) {
-        try {
-          await createInvitation({
-            workspaceSlug,
-            email,
-            role: csvRole,
-          });
-          sentCount += 1;
-        } catch (error) {
-          failures.push(
-            `${email}: ${error instanceof Error ? error.message : "Failed to send invitation"}`,
-          );
-        }
-      }
-
-      const skippedParts: string[] = [];
-      if (parsed.duplicateCount > 0) {
-        skippedParts.push(
-          `${parsed.duplicateCount} duplicate email${parsed.duplicateCount === 1 ? "" : "s"} skipped`,
-        );
-      }
-      if (parsed.invalidRows.length > 0) {
-        skippedParts.push(
-          `${parsed.invalidRows.length} invalid row${parsed.invalidRows.length === 1 ? "" : "s"} ignored`,
-        );
-      }
-      const skippedText =
-        skippedParts.length > 0 ? ` (${skippedParts.join(", ")})` : "";
-
-      if (sentCount > 0 && failures.length === 0) {
-        setCsvInput("");
-        onSuccess(
-          `Sent ${sentCount} invitation${sentCount === 1 ? "" : "s"}${skippedText}`,
-        );
-        return;
-      }
-
-      if (sentCount > 0) {
-        toast.success(
-          `Sent ${sentCount} invitation${sentCount === 1 ? "" : "s"}${skippedText}`,
-        );
-      }
-
-      if (failures.length > 0) {
-        const preview = failures.slice(0, 2).join(" | ");
-        const overflow =
-          failures.length > 2 ? ` (+${failures.length - 2} more)` : "";
-        toast.error(
-          `${failures.length} invitation${failures.length === 1 ? "" : "s"} failed: ${preview}${overflow}`,
-        );
-      }
-
-      if (sentCount === 0 && failures.length === 0) {
-        toast.error("No invitations were sent.");
-      }
-    } finally {
-      setIsBulkInviting(false);
-    }
-  };
-
-  return (
-    <div>
-      <DialogHeader>
-        <DialogTitle>Invite User</DialogTitle>
-        <DialogDescription>
-          Send an invitation to join this organization.
-        </DialogDescription>
-      </DialogHeader>
-
-      <div className="grid gap-6 py-4">
-        <form.Field name="email">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor={field.name}>Email Address</FieldLabel>
-              <FieldContent>
-                <Input
-                  id={field.name}
-                  name={field.name}
-                  type="email"
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  placeholder="user@example.com"
-                  value={field.state.value}
-                />
-                <FieldError
-                  errors={field.state.meta.errors.map((error) => {
-                    if (typeof error === "string") {
-                      return { message: error };
-                    }
-                    return undefined;
-                  })}
-                />
-              </FieldContent>
-            </Field>
-          )}
-        </form.Field>
-
-        <form.Field name="role">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor={field.name}>Role</FieldLabel>
-              <FieldContent>
-                <Select
-                  items={inviteRoleItems}
-                  value={field.state.value}
-                  onValueChange={(value: "admin" | "member" | null) => {
-                    if (value) {
-                      field.handleChange(value);
-                    }
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {inviteRoleItems.map((role) => (
-                      <SelectItem key={role.value} value={role.value}>
-                        {role.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Admins can manage organization settings and invite people
-                </p>
-              </FieldContent>
-            </Field>
-          )}
-        </form.Field>
-
-        <div className="border-border space-y-3 border-t pt-4">
-          <div>
-            <p className="text-sm font-medium">Bulk Invite via CSV</p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Paste CSV rows with an email column, or one email per line.
-            </p>
-          </div>
-
-          <Textarea
-            value={csvInput}
-            onChange={(event) => setCsvInput(event.target.value)}
-            placeholder={"email\nalex@example.com\njamie@example.com"}
-            rows={6}
+      description={`Everyone in ${workspace.name}, across all programs.`}
+      title="People"
+    >
+      <Dialog onOpenChange={setInviting} open={inviting}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invite people</DialogTitle>
+            <DialogDescription>
+              Choose a program and a role, or paste a CSV to invite people to
+              several programs at once.
+            </DialogDescription>
+          </DialogHeader>
+          <InvitePeopleForm
+            onDone={() => setInviting(false)}
+            workspaceSlug={workspace.slug}
           />
+        </DialogContent>
+      </Dialog>
 
-          <div className="grid gap-2">
-            <Field>
-              <FieldLabel htmlFor="csv-role">Role for CSV invites</FieldLabel>
-              <FieldContent>
-                <Select
-                  items={inviteRoleItems}
-                  value={csvRole}
-                  onValueChange={(value: "admin" | "member" | null) => {
-                    if (value) {
-                      setCsvRole(value);
-                    }
-                  }}
-                >
-                  <SelectTrigger id="csv-role">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {inviteRoleItems.map((role) => (
-                      <SelectItem key={role.value} value={role.value}>
-                        {role.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FieldContent>
-            </Field>
-
-            <Button
-              type="button"
-              variant="secondary"
-              isLoading={isBulkInviting}
-              disabled={csvInput.trim().length === 0}
-              onClick={() => void handleBulkInvite()}
-            >
-              {isBulkInviting ? "Sending..." : "Send CSV Invitations"}
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline">Cancel</Button>} />
-        <form.Subscribe
-          selector={(state) => [state.canSubmit, state.isSubmitting]}
-        >
-          {([canSubmit, isSubmitting]) => (
-            <Button
-              disabled={!canSubmit || isBulkInviting}
-              isLoading={!!isSubmitting}
-              onClick={() => void form.handleSubmit()}
-              type="button"
-            >
-              {isSubmitting ? "Sending..." : "Send Invitation"}
-            </Button>
-          )}
-        </form.Subscribe>
-      </DialogFooter>
-    </div>
+      {!people ? (
+        <Skeleton className="h-64 w-full" />
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <IconUsers className="size-5" />
+              People ({people.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Person</TableHead>
+                  <TableHead>Organization role</TableHead>
+                  <TableHead>Programs</TableHead>
+                  <TableHead className="w-[50px]" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {people.map((person) => (
+                  <TableRow key={person.key}>
+                    <TableCell>
+                      <div className="font-medium">{person.name}</div>
+                      {person.status === "invited" ? (
+                        <Badge variant="secondary">Invited</Badge>
+                      ) : (
+                        <div className="text-muted-foreground text-xs">
+                          {person.email}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        className={cn(roleBadgeStyles[person.orgRole])}
+                        variant="secondary"
+                      >
+                        {person.orgRole}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {person.programs.length === 0 ? (
+                        <span className="text-muted-foreground">-</span>
+                      ) : (
+                        <ul className="space-y-0.5 text-sm">
+                          {person.programs.map((p) => (
+                            <li key={p.programId}>
+                              {p.programName}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                · {p.role === "coach" ? "Coach" : "Member"}
+                                {p.teamName ? ` · ${p.teamName}` : ""}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              aria-label={`Actions for ${person.name}`}
+                              size="icon"
+                              variant="ghost"
+                            >
+                              <IconDotsVertical className="size-4" />
+                            </Button>
+                          }
+                        />
+                        <DropdownMenuContent align="end">
+                          {person.invitationId !== null ? (
+                            <>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  const invitationId = person.invitationId;
+                                  if (invitationId === null) return;
+                                  void run(
+                                    resendInvitation({ invitationId }),
+                                    "Invitation resent",
+                                    "Failed to resend invitation",
+                                  );
+                                }}
+                              >
+                                Resend invitation
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => {
+                                  const invitationId = person.invitationId;
+                                  if (invitationId === null) return;
+                                  void run(
+                                    revokeInvitation({ invitationId }),
+                                    "Invitation revoked",
+                                    "Failed to revoke invitation",
+                                  );
+                                }}
+                              >
+                                Revoke invitation
+                              </DropdownMenuItem>
+                            </>
+                          ) : (
+                            <>
+                              <DropdownMenuItem
+                                disabled={person.orgRole === "admin"}
+                                onClick={() => {
+                                  const userId = person.userId;
+                                  if (userId === null) return;
+                                  void run(
+                                    updateRole({
+                                      workspaceSlug: workspace.slug,
+                                      userId,
+                                      role: "admin",
+                                    }),
+                                    "Role updated",
+                                    "Failed to update role",
+                                  );
+                                }}
+                              >
+                                Make organization admin
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={person.orgRole === "member"}
+                                onClick={() => {
+                                  const userId = person.userId;
+                                  if (userId === null) return;
+                                  void run(
+                                    updateRole({
+                                      workspaceSlug: workspace.slug,
+                                      userId,
+                                      role: "member",
+                                    }),
+                                    "Role updated",
+                                    "Failed to update role",
+                                  );
+                                }}
+                              >
+                                Make member
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                disabled={person.orgRole === "owner"}
+                                onClick={() =>
+                                  confirmDialog({
+                                    title: "Remove from organization",
+                                    description: `Remove ${person.name} from ${workspace.name}? They lose access to every program and team in it.`,
+                                    confirmText: "Remove",
+                                    cancelText: "Cancel",
+                                    variant: "destructive",
+                                    onConfirm: async () => {
+                                      const userId = person.userId;
+                                      if (userId === null) return;
+                                      await run(
+                                        removeUser({
+                                          workspaceSlug: workspace.slug,
+                                          userId,
+                                        }),
+                                        "User removed",
+                                        "Failed to remove user",
+                                      );
+                                    },
+                                  })
+                                }
+                              >
+                                Remove from organization
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+    </AdminContainer>
   );
 }

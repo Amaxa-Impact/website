@@ -162,12 +162,9 @@ describe("team sidebar", () => {
     state.portalAccess = { isAdmin: true, mentor: null };
     renderSidebar();
     expect(names("My team")).toEqual(["Home", "Project Plan"]);
-    expect(names("Admin")).toEqual([
-      "Mentoring",
-      "Users",
-      "Guided setup",
-      "Settings",
-    ]);
+    expect(names("Admin")).toEqual(["Mentoring", "Guided setup", "Settings"]);
+    // People are managed in the program's Manage Users.
+    expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
   });
 
   it("names the person's role in the program's words", () => {

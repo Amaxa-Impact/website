@@ -53,8 +53,6 @@ describe("a team's mentor portal navigation", () => {
     const labels = links().map(([label]) => label);
     expect(labels).toEqual([
       "Sessions",
-      "Mentors",
-      "Mentees",
       "Assignments",
       "Guides",
       "Check-ins",
@@ -62,6 +60,9 @@ describe("a team's mentor portal navigation", () => {
       "History",
     ]);
     expect(labels).not.toContain("Training");
+    // Mentors and mentees are managed in the program's Manage Users.
+    expect(labels).not.toContain("Mentors");
+    expect(labels).not.toContain("Mentees");
     expect(
       links()
         .map(([, href]) => href)

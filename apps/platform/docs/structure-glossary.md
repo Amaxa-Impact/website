@@ -289,3 +289,27 @@ The team view is for mentors and team members. It is deliberately small.
   guides), Training, Preferences. The old Home and Support tabs are gone.
 - **Users** is admin-only: the page redirects anyone who is not an organization
   admin.
+
+## Managing people: Manage Users and People
+
+- **Program pool.** Inviting someone to a program puts them in the program with a
+  role (coach or member, in the program's own words) and, optionally, a team and
+  (for coaches) a mentor type (default Both). They can be put on a team, moved,
+  or taken off one later. A coach on a team is a mentor on it; a member on a team
+  is a mentee there (mentee records for name-only people and groups are retired
+  from the UI; existing data is kept).
+- **Manage Users** (program sidebar, `/{org}/program/{id}/users`): the program's
+  people with role, mentor type and team dropdowns, invited people, and Invite
+  User. It replaces the team's Users page and the Mentors and Mentees tabs; the old
+  addresses redirect here.
+- **People** (admin home, `/{org}/admin/users`): everyone in the organization,
+  with their programs and teams, and organization roles. Invite User asks for a
+  program, then the roles in it (or "No program: organization admin").
+- **Bulk invite:** paste emails, or a CSV with any of the columns `email`,
+  `program`, `role`, `team`, `mentor type`. A column overrides the choice in the
+  dialog for that row, so one paste can add 10 members to one program and 10
+  coaches to another. Someone who already has an account in the organization is
+  added at once; anyone else gets an invitation that places them when they join.
+- **Admin home sidebar:** Programs, People, Templates, Settings, and for super
+  admins All organizations and Applications. A program's sidebar is only the
+  program (Home, Training Hub, Manage Users) and its teams.

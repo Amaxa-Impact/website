@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrganizationSidebar } from "./organization-sidebar";
@@ -133,26 +133,81 @@ describe("sidebar on a program's page", () => {
     expect(screen.queryByRole("link", { name: "My team" })).toBeNull();
   });
 
-  it("gives admins links to the organization's own admin pages", () => {
+  it("has Manage Users in the program, after the Training Hub", () => {
     render(<OrganizationSidebar />);
-    expect(screen.getByText("Organization")).toBeTruthy();
-    expect(hrefOf("All programs")).toBe("/amaxa/admin/programs");
-    expect(hrefOf("People")).toBe("/amaxa/admin/users");
-    expect(hrefOf("Templates")).toBe("/amaxa/admin/templates");
-    expect(hrefOf("Settings")).toBe("/amaxa/admin/settings");
+    expect(hrefOf("Manage Users")).toBe("/amaxa/program/p1/users");
+    const labels = screen.getAllByRole("link").map((a) => a.textContent);
+    expect(labels.indexOf("Manage Users")).toBe(
+      labels.indexOf("Training Hub") + 1,
+    );
   });
 
-  it("has no organization admin links for someone who is not an admin", () => {
-    state.userRole = "member";
+  it("highlights Manage Users when you are on it", () => {
+    state.pathname = "/amaxa/program/p1/users";
     render(<OrganizationSidebar />);
-    expect(screen.queryByRole("link", { name: "All programs" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+    expect(isActive("Manage Users")).toBe(true);
+    expect(isActive("Home")).toBe(false);
+  });
+
+  it("no longer has the organization's pages or Super admin here: they live on the admin home", () => {
+    state.isSuperAdmin = true;
+    const { container } = render(<OrganizationSidebar />);
+    expect(container.textContent).not.toContain("Super admin");
+    expect(container.textContent).not.toContain("Organization");
+    for (const name of [
+      "All programs",
+      "People",
+      "Templates",
+      "Settings",
+      "All organizations",
+      "Applications",
+    ]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
   });
 
   it("says No teams for an empty program", () => {
     queries.set("programs.listTeams", []);
     render(<OrganizationSidebar />);
     expect(screen.getByText("No teams")).toBeTruthy();
+  });
+});
+
+describe("sidebar on the admin home (the organization's own pages)", () => {
+  beforeEach(() => {
+    state.programId = undefined;
+    state.userRole = "admin";
+    state.pathname = "/amaxa/admin/programs";
+  });
+
+  it("has Programs, People, Templates and Settings under Organization", () => {
+    render(<OrganizationSidebar />);
+    expect(screen.getByText("Organization")).toBeTruthy();
+    expect(hrefOf("Programs")).toBe("/amaxa/admin/programs");
+    expect(hrefOf("People")).toBe("/amaxa/admin/users");
+    expect(hrefOf("Templates")).toBe("/amaxa/admin/templates");
+    expect(hrefOf("Settings")).toBe("/amaxa/admin/settings");
+  });
+
+  it("has no Teams group or Home here", () => {
+    const { container } = render(<OrganizationSidebar />);
+    expect(container.textContent).not.toContain("Teams");
+    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+  });
+
+  it.each([
+    ["/amaxa/admin/programs", "Programs"],
+    ["/amaxa/admin/programs/p1", "Programs"],
+    ["/amaxa/admin/users", "People"],
+    ["/amaxa/admin/templates/t1", "Templates"],
+    ["/amaxa/admin/settings", "Settings"],
+  ])("highlights the page you are on (%s)", (path, label) => {
+    state.pathname = path;
+    render(<OrganizationSidebar />);
+    expect(isActive(label)).toBe(true);
+    for (const other of ["Programs", "People", "Templates", "Settings"]) {
+      if (other !== label) expect(isActive(other)).toBe(false);
+    }
   });
 
   it("shows super admins a Super admin group, and nobody else", () => {
@@ -164,6 +219,24 @@ describe("sidebar on a program's page", () => {
     render(<OrganizationSidebar />);
     expect(screen.getByText("Super admin")).toBeTruthy();
     expect(hrefOf("All organizations")).toBe("/workspaces");
+    expect(hrefOf("Applications")).toBe("/applications");
+  });
+
+  it("the back arrow goes to the organizations list for super admins, and to the programs for everyone else", () => {
+    render(<OrganizationSidebar />);
+    expect(
+      screen
+        .getByRole("link", { name: "Back to your programs" })
+        .getAttribute("href"),
+    ).toBe("/");
+    cleanup();
+    state.isSuperAdmin = true;
+    render(<OrganizationSidebar />);
+    expect(
+      screen
+        .getByRole("link", { name: "Back to your programs" })
+        .getAttribute("href"),
+    ).toBe("/workspaces");
   });
 });
 

@@ -8,6 +8,7 @@ import { workspaceQuery } from "./custom";
 import { closeMentorRecord } from "./mentorPortal/mentors";
 import { mentorTypeValidator } from "./mentorPortal/validators";
 import { assertProgramAdmin, requireAuth } from "./permissions";
+import { resolveProgramSettings } from "./programFields";
 
 /**
  * The people of a program: who is in it, their role there (coach or member),
@@ -782,5 +783,36 @@ export const listOrganization = workspaceQuery({
       });
     }
     return people.sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+/**
+ * What the invite screens need to choose from: each active program with what it
+ * calls its coaches and members, and its teams.
+ */
+export const programOptions = workspaceQuery({
+  args: {},
+  role: "admin",
+  handler: async (ctx) => {
+    const programs = await ctx.db
+      .query("programs")
+      .withIndex("by_workspaceId", (q) => q.eq("workspaceId", ctx.workspaceId))
+      .collect();
+    const options = [];
+    for (const program of programs) {
+      if (program.status !== "active") continue;
+      const settings = resolveProgramSettings(program.settings);
+      const teams = await programTeams(ctx, program._id);
+      options.push({
+        id: program._id,
+        name: program.name,
+        coachLabel: settings.coachLabel,
+        memberLabel: settings.memberLabel,
+        teams: teams
+          .map((team) => ({ id: team._id, name: team.name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      });
+    }
+    return options.sort((a, b) => a.name.localeCompare(b.name));
   },
 });

@@ -5,14 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { useTeamSettings } from "@/components/teams/use-team-settings";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
-import {
-  GraduationCap,
-  Layout,
-  MapIcon,
-  PieChart,
-  Settings,
-  Wand2,
-} from "lucide-react";
+import { GraduationCap, Layout, PieChart, Settings, Wand2 } from "lucide-react";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
@@ -56,8 +49,9 @@ export function AppSidebar({
       : []),
   ];
 
-  // Inviting mentors and mentees, assigning them, and the team's setup are an
-  // administrator's job, so they are listed for administrators only.
+  // The team's mentoring and setup are an administrator's job, so they are
+  // listed for administrators only. People are managed in the program's
+  // Manage Users, not here.
   const adminLinks = portalAccess?.isAdmin
     ? [
         {
@@ -65,7 +59,6 @@ export function AppSidebar({
           url: `${base}/mentor-portal/admin/logs`,
           icon: GraduationCap,
         },
-        { name: "Users", url: `${base}/users`, icon: MapIcon },
         { name: "Guided setup", url: `${base}/setup`, icon: Wand2 },
         { name: "Settings", url: `${base}/settings`, icon: Settings },
       ]
