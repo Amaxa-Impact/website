@@ -62,6 +62,7 @@ vi.mock("@amaxa/ui/sidebar", () => {
     Sidebar: Pass,
     SidebarContent: Pass,
     SidebarFooter: Pass,
+    SidebarHeader: Pass,
     SidebarRail: () => null,
   };
 });
@@ -90,7 +91,7 @@ const names = (group: string) =>
 describe("team sidebar", () => {
   it("has Home, Project Plan and Mentor Hub for a mentor, and nothing else", () => {
     renderSidebar();
-    expect(names("Team")).toEqual(["Home", "Project Plan", "Mentor Hub"]);
+    expect(names("My team")).toEqual(["Home", "Project Plan", "Mentor Hub"]);
     expect(screen.queryByRole("list", { name: "Admin" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
@@ -110,6 +111,24 @@ describe("team sidebar", () => {
     ).toBe("/naamal/team/t1/mentor-portal");
   });
 
+  it("has the logo at the top left, linking to the start page", () => {
+    renderSidebar();
+    const logo = screen.getByRole("link", { name: "ámaxa home" });
+    expect(logo.getAttribute("href")).toBe("/");
+    expect(logo.textContent).toContain("ámaxa");
+    // It comes before the navigation.
+    const nav = screen.getByRole("list", { name: "My team" });
+    expect(
+      logo.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("calls the group My team", () => {
+    renderSidebar();
+    expect(screen.getByRole("list", { name: "My team" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Team" })).toBeNull();
+  });
+
   it("does not show the team's name", () => {
     const { container } = renderSidebar();
     expect(container.textContent).not.toContain("Orca");
@@ -119,7 +138,7 @@ describe("team sidebar", () => {
     state.portalAccess = { isAdmin: false, mentor: null };
     state.userRole = "member";
     renderSidebar();
-    expect(names("Team")).toEqual(["Home", "Project Plan"]);
+    expect(names("My team")).toEqual(["Home", "Project Plan"]);
   });
 
   it("uses the program's own names", () => {
@@ -130,19 +149,19 @@ describe("team sidebar", () => {
       hubLabel: "Training",
     };
     renderSidebar();
-    expect(names("Team")).toEqual(["Overview", "Sprint Board", "Training"]);
+    expect(names("My team")).toEqual(["Overview", "Sprint Board", "Training"]);
   });
 
   it("hides the Mentor Hub when the program switches the portal off", () => {
     state.settings = { ...state.settings, mentorPortalEnabled: false };
     renderSidebar();
-    expect(names("Team")).toEqual(["Home", "Project Plan"]);
+    expect(names("My team")).toEqual(["Home", "Project Plan"]);
   });
 
   it("gives administrators their tools in a separate group, and no Mentor Hub unless they are a mentor", () => {
     state.portalAccess = { isAdmin: true, mentor: null };
     renderSidebar();
-    expect(names("Team")).toEqual(["Home", "Project Plan"]);
+    expect(names("My team")).toEqual(["Home", "Project Plan"]);
     expect(names("Admin")).toEqual([
       "Mentoring",
       "Users",

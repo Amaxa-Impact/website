@@ -16,7 +16,7 @@ import {
 export const NavProjects = memo(
   ({
     projects,
-    label = "Team",
+    label = "My team",
     firstIsHome = true,
   }: {
     projects: { name: string; url: string; icon: LucideIcon }[];

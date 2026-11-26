@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
 import { useTeamSettings } from "@/components/teams/use-team-settings";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
@@ -18,6 +20,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarHeader,
   SidebarRail,
 } from "@amaxa/ui/sidebar";
 
@@ -70,8 +73,18 @@ export function AppSidebar({
 
   return (
     <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader>
+        <Link
+          aria-label="ámaxa home"
+          className="flex h-10 items-center px-2"
+          href="/"
+        >
+          {/* Just the mark when the sidebar is collapsed to icons. */}
+          <Logo className="text-base group-data-[collapsible=icon]:[&>span]:hidden" />
+        </Link>
+      </SidebarHeader>
       <SidebarContent>
-        <NavProjects label="Team" projects={links} />
+        <NavProjects label="My team" projects={links} />
         {adminLinks.length > 0 && (
           <NavProjects
             firstIsHome={false}
