@@ -132,6 +132,11 @@ vi.mock("@/components/templates/template-selector", () => ({
     <div data-testid="template">{value}</div>
   ),
 }));
+vi.mock("@/components/program-structure/program-structure", () => ({
+  ProgramStructure: ({ programId }: { programId: string }) => (
+    <section aria-label="structure">Program Structure for {programId}</section>
+  ),
+}));
 vi.mock("../_components/team-people-dialog", () => ({
   TeamPeopleDialog: ({
     team,
@@ -209,6 +214,16 @@ beforeEach(() => {
 });
 
 describe("ProgramDetailClient", () => {
+  it("has the Program Structure section under the list of teams", () => {
+    renderPage();
+    const structure = screen.getByText(/Program Structure for/);
+    const teamRow = screen.getByRole("link", { name: "Team Orca" });
+    expect(
+      teamRow.compareDocumentPosition(structure) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("shows the program and its teams with coach and member counts", () => {
     renderPage();
 

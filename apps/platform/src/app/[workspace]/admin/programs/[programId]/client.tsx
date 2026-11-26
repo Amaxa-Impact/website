@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ProgramStructure } from "@/components/program-structure/program-structure";
 import {
   IconArrowLeft,
   IconDots,
@@ -262,6 +263,8 @@ export function ProgramDetailClient({
           </Table>
         </div>
       )}
+
+      <ProgramStructure programId={programId} />
     </AdminContainer>
   );
 }
