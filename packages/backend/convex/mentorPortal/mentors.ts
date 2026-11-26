@@ -249,39 +249,50 @@ export const remove = adminMutation({
       ctx.project._id,
       "Mentor",
     );
-    const now = Date.now();
-    const assignments = await ctx.db
-      .query("mentorAssignments")
-      .withIndex("by_mentor", (q) => q.eq("mentorId", mentorId))
-      .collect();
-    for (const assignment of assignments) {
-      if (!assignment.endedAt) {
-        await ctx.db.patch(assignment._id, { endedAt: now });
-      }
-    }
-    const sessions = await ctx.db
-      .query("mentorAssignmentSessions")
-      .withIndex("by_mentor", (q) => q.eq("mentorId", mentorId))
-      .collect();
-    for (const session of sessions) {
-      if (session.needsReminder) {
-        await ctx.db.patch(session._id, { needsReminder: false });
-      }
-    }
     if (mentor.userId) {
       await revokeGrantedAccess(ctx, mentor, mentor.userId);
     }
-    await ctx.db.patch(mentorId, {
-      status: "removed",
-      inviteToken: undefined,
-      inviteExpiresAt: undefined,
-      userId: undefined,
-      grantedProjectMembership: undefined,
-      grantedWorkspaceMembership: undefined,
-    });
+    await closeMentorRecord(ctx, mentor);
     return null;
   },
 });
+
+/**
+ * Ends a mentor's work: their assignments close, pending reminders stop, and the
+ * record is marked removed. It does not touch the person's team access.
+ */
+export async function closeMentorRecord(
+  ctx: MutationCtx,
+  mentor: Doc<"mentors">,
+) {
+  const now = Date.now();
+  const assignments = await ctx.db
+    .query("mentorAssignments")
+    .withIndex("by_mentor", (q) => q.eq("mentorId", mentor._id))
+    .collect();
+  for (const assignment of assignments) {
+    if (!assignment.endedAt) {
+      await ctx.db.patch(assignment._id, { endedAt: now });
+    }
+  }
+  const sessions = await ctx.db
+    .query("mentorAssignmentSessions")
+    .withIndex("by_mentor", (q) => q.eq("mentorId", mentor._id))
+    .collect();
+  for (const session of sessions) {
+    if (session.needsReminder) {
+      await ctx.db.patch(session._id, { needsReminder: false });
+    }
+  }
+  await ctx.db.patch(mentor._id, {
+    status: "removed",
+    inviteToken: undefined,
+    inviteExpiresAt: undefined,
+    userId: undefined,
+    grantedProjectMembership: undefined,
+    grantedWorkspaceMembership: undefined,
+  });
+}
 
 async function revokeGrantedAccess(
   ctx: MutationCtx,

@@ -57,6 +57,7 @@ import type * as migrations from "../migrations.js";
 import type * as permissions from "../permissions.js";
 import type * as presence from "../presence.js";
 import type * as programFields from "../programFields.js";
+import type * as programPeople from "../programPeople.js";
 import type * as programs from "../programs.js";
 import type * as projectTemplates from "../projectTemplates.js";
 import type * as projects from "../projects.js";
@@ -132,6 +133,7 @@ declare const fullApi: ApiFromModules<{
   permissions: typeof permissions;
   presence: typeof presence;
   programFields: typeof programFields;
+  programPeople: typeof programPeople;
   programs: typeof programs;
   projectTemplates: typeof projectTemplates;
   projects: typeof projects;

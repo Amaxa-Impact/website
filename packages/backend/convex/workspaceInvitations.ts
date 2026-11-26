@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { workspaceMutation, workspaceQuery } from "./custom";
 import { getSignedInEmail, isSiteAdmin, requireAuth } from "./permissions";
+import { applyInvitationPlacements } from "./programPeople";
 
 function generateToken(): string {
   // Use crypto.randomUUID() for cryptographically secure token generation
@@ -132,6 +133,7 @@ export const acceptInvitation = mutation({
       .unique();
 
     if (existingMembership) {
+      await applyInvitationPlacements(ctx, invitation, userId);
       await ctx.db.patch(args.invitationId, { status: "accepted" });
       return null;
     }
@@ -142,6 +144,7 @@ export const acceptInvitation = mutation({
       role: invitation.role,
     });
 
+    await applyInvitationPlacements(ctx, invitation, userId);
     await ctx.db.patch(args.invitationId, { status: "accepted" });
 
     return null;
@@ -434,6 +437,7 @@ export const acceptByToken = mutation({
       });
     }
 
+    await applyInvitationPlacements(ctx, invitation, userId);
     await ctx.db.patch(invitation._id, { status: "accepted" });
 
     return { success: true, workspaceSlug: workspace.slug };

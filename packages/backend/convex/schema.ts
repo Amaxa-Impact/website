@@ -35,6 +35,19 @@ export default defineSchema({
     .index("by_authId", ["authId"])
     .index("by_email", ["email"]),
 
+  // A person in a program, with their role there. They may not be on a team yet:
+  // Manage Users assigns them to one. Team membership itself is userToProject.
+  programMembers: defineTable({
+    programId: v.id("programs"),
+    userId: v.string(),
+    role: v.union(v.literal("coach"), v.literal("member")),
+    mentorType: v.optional(mentorTypeValidator),
+    addedBy: v.string(),
+    addedAt: v.number(),
+  })
+    .index("by_program", ["programId"])
+    .index("by_user_and_program", ["userId", "programId"]),
+
   workspaces: defineTable({
     name: v.string(),
     slug: v.string(),
@@ -68,6 +81,18 @@ export default defineSchema({
       v.literal("accepted"),
       v.literal("expired"),
       v.literal("revoked"),
+    ),
+    // Where the person is placed once they join: one entry per program, with
+    // their role there and, optionally, the team and (for coaches) mentor type.
+    placements: v.optional(
+      v.array(
+        v.object({
+          programId: v.id("programs"),
+          role: v.union(v.literal("coach"), v.literal("member")),
+          mentorType: v.optional(mentorTypeValidator),
+          teamId: v.optional(v.id("projects")),
+        }),
+      ),
     ),
   })
     .index("by_email", ["email"])
@@ -523,7 +548,11 @@ export default defineSchema({
     cohort: v.optional(v.string()),
     programTrack: v.optional(v.string()),
     archivedAt: v.optional(v.number()),
-  }).index("by_project", ["projectId"]),
+    // Set when the mentee is a student with an account (a team member).
+    userId: v.optional(v.string()),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_userId", ["projectId", "userId"]),
 
   participantGroups: defineTable({
     projectId: v.id("projects"),
