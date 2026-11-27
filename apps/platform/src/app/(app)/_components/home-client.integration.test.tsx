@@ -3,12 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HomeClient } from "./home-client";
 
-const { queries } = vi.hoisted(() => ({
+const { queries, auth, asked } = vi.hoisted(() => ({
   queries: new Map<string, unknown>(),
+  auth: { isAuthenticated: true },
+  asked: [] as unknown[],
 }));
 
 vi.mock("convex/react", () => ({
-  useQuery: (key: string) => queries.get(key),
+  useConvexAuth: () => ({ isAuthenticated: auth.isAuthenticated }),
+  useQuery: (key: string, args: unknown) => {
+    asked.push(args);
+    return args === "skip" ? undefined : queries.get(key);
+  },
 }));
 
 vi.mock("@amaxa/backend/_generated/api", () => ({
@@ -162,5 +168,26 @@ describe("HomeClient", () => {
     expect(
       screen.getByText("Accept an invitation below to get started"),
     ).toBeTruthy();
+  });
+});
+
+describe("before the Convex client has its sign-in token", () => {
+  beforeEach(() => {
+    auth.isAuthenticated = false;
+    asked.length = 0;
+  });
+
+  it("asks for nothing, so no query fails with 'User not authenticated', and shows the loading state", () => {
+    const { container } = render(<HomeClient />);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((args) => args === "skip")).toBe(true);
+    expect(container.querySelector(".animate-pulse")).not.toBeNull();
+  });
+
+  it("asks once it is signed in", () => {
+    auth.isAuthenticated = true;
+    asked.length = 0;
+    render(<HomeClient />);
+    expect(asked.some((args) => args !== "skip")).toBe(true);
   });
 });

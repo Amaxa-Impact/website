@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 
 import { api } from "@amaxa/backend/_generated/api";
 
@@ -10,10 +10,17 @@ import { InvitationCard } from "./invitation-card";
 import { ProgramCard } from "./program-card";
 
 export function HomeClient() {
-  const programs = useQuery(api.programs.listForUser, {});
-  const organizations = useQuery(api.workspaces.listForUser, {});
-  const teams = useQuery(api.projects.listForUser, {});
-  const invitations = useQuery(api.workspaceInvitations.listPendingForUser, {});
+  // These queries need the signed-in user, so wait until the Convex client has
+  // its token. Asking sooner fails with "User not authenticated".
+  const { isAuthenticated } = useConvexAuth();
+  const args = isAuthenticated ? {} : "skip";
+  const programs = useQuery(api.programs.listForUser, args);
+  const organizations = useQuery(api.workspaces.listForUser, args);
+  const teams = useQuery(api.projects.listForUser, args);
+  const invitations = useQuery(
+    api.workspaceInvitations.listPendingForUser,
+    args,
+  );
 
   const isLoading =
     programs === undefined ||
