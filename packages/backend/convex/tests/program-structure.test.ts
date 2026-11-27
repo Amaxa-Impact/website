@@ -128,24 +128,27 @@ describe("creating the sessions from length and frequency", () => {
     expect((await get(env)).sessions).toHaveLength(2);
   });
 
-  it("also removes the notes of a deleted session", async () => {
+  it("also removes the logs of a deleted session", async () => {
     const env = await setup();
     await save(env, weekly(2));
+    const maya = await env.addMentor("maya", env.t1);
     const last = (await get(env)).sessions.at(-1);
     await env.t.run((ctx) =>
-      ctx.db.insert("programSessionNotes", {
+      ctx.db.insert("programSessionLogs", {
         programId: env.programA,
         sessionId: must(last)._id,
         projectId: env.t1,
+        mentorId: maya.id,
         answers: [],
-        savedBy: "x",
-        savedByName: "x",
-        savedAt: 0,
+        submittedBy: "x",
+        submittedByName: "x",
+        submittedAt: 0,
+        updatedAt: 0,
       }),
     );
     await save(env, { ...weekly(1), confirmRemoval: true });
     expect(
-      await env.t.run((ctx) => ctx.db.query("programSessionNotes").collect()),
+      await env.t.run((ctx) => ctx.db.query("programSessionLogs").collect()),
     ).toEqual([]);
   });
 
@@ -252,11 +255,11 @@ describe("what is in a session", () => {
   });
 });
 
-describe("the questions coaches answer after each session", () => {
+describe("the questions in the post-session log", () => {
   it("are set by the admin and cleaned", async () => {
     const env = await setup();
     await save(env, weekly(1));
-    await env.orgAdmin.mutation(PS.saveNoteQuestions, {
+    await env.orgAdmin.mutation(PS.saveLogQuestions, {
       programId: env.programA,
       questions: [
         { id: "a", label: " What went well? ", kind: "long_text" },
@@ -268,7 +271,7 @@ describe("the questions coaches answer after each session", () => {
         },
       ],
     });
-    expect((await get(env)).structure?.noteQuestions).toEqual([
+    expect((await get(env)).structure?.logQuestions).toEqual([
       { id: "a", label: "What went well?", kind: "long_text" },
       {
         id: "b",
@@ -282,14 +285,14 @@ describe("the questions coaches answer after each session", () => {
   it("need the structure to exist first, and valid questions", async () => {
     const env = await setup();
     await expect(
-      env.orgAdmin.mutation(PS.saveNoteQuestions, {
+      env.orgAdmin.mutation(PS.saveLogQuestions, {
         programId: env.programA,
         questions: [],
       }),
     ).rejects.toThrow(/length and how often/i);
     await save(env, weekly(1));
     await expect(
-      env.orgAdmin.mutation(PS.saveNoteQuestions, {
+      env.orgAdmin.mutation(PS.saveLogQuestions, {
         programId: env.programA,
         questions: [
           { id: "a", label: "Q", kind: "single_choice", options: ["x"] },
@@ -301,12 +304,12 @@ describe("the questions coaches answer after each session", () => {
   it("keeps the questions when length or frequency change", async () => {
     const env = await setup();
     await save(env, weekly(2));
-    await env.orgAdmin.mutation(PS.saveNoteQuestions, {
+    await env.orgAdmin.mutation(PS.saveLogQuestions, {
       programId: env.programA,
       questions: [{ id: "a", label: "Notes", kind: "long_text" }],
     });
     await save(env, weekly(4));
-    expect((await get(env)).structure?.noteQuestions).toHaveLength(1);
+    expect((await get(env)).structure?.logQuestions).toHaveLength(1);
   });
 });
 
@@ -335,7 +338,7 @@ describe("who may set the structure", () => {
   });
 });
 
-// Coaches and members reading what the admin wrote, and coaches writing notes.
+// Coaches and members reading what the admin wrote, and coaches submitting logs.
 const PSS = P.programSessions;
 
 async function prepared(env: Env) {
@@ -354,7 +357,7 @@ async function prepared(env: Env) {
     title: "Coach prep only",
     coachContent: { body: "COACH ONLY TWO" },
   });
-  await env.orgAdmin.mutation(PS.saveNoteQuestions, {
+  await env.orgAdmin.mutation(PS.saveLogQuestions, {
     programId: env.programA,
     questions: [
       { id: "went", label: "What went well?", kind: "long_text" },
@@ -384,7 +387,7 @@ describe("a coach's list of sessions", () => {
     expect(view.sessions[0]).toMatchObject({
       coachContent: { body: "COACH SECRET" },
       sharedContent: { body: "Everyone sees this" },
-      note: null,
+      log: null,
     });
     expect(view.questions.map((q) => q.id)).toEqual(["went", "mood", "energy"]);
     expect(view.labels).toEqual({ session: "Session", sessions: "Sessions" });
@@ -487,64 +490,200 @@ describe("what team members see", () => {
   });
 });
 
-describe("a team's notes on sessions", () => {
+describe("the post-session log a coach submits", () => {
   const answers = [
     { questionId: "went", value: "  The intro landed " },
     { questionId: "mood", value: "good" },
     { questionId: "energy", value: "4" },
   ];
 
-  it("a coach saves one note per team per session, which the team's other coaches see", async () => {
-    const env = await setup();
+  async function withTeam(env: Env) {
     const sessions = await prepared(env);
+    await env.orgAdmin.mutation(PS.saveLogQuestions, {
+      programId: env.programA,
+      questions: [
+        { id: "went", label: "What went well?", kind: "long_text" },
+        {
+          id: "mood",
+          label: "Mood",
+          kind: "single_choice",
+          options: ["good", "bad"],
+        },
+        { id: "energy", label: "Energy", kind: "scale" },
+        { id: "concern", label: "Any concerns?", kind: "yes_no" },
+        { id: "absent", label: "Who was absent?", kind: "members" },
+        { id: "poor", label: "Who behaved poorly?", kind: "member" },
+      ],
+    });
+    for (const [userId, firstName] of [
+      ["amira", "Amira"],
+      ["ben", "Ben"],
+    ]) {
+      await env.t.run(async (ctx) => {
+        await ctx.db.insert("users", {
+          authId: userId,
+          email: `${userId}@x.org`,
+          firstName,
+          lastName: "Test",
+          createdAt: 0,
+          updatedAt: 0,
+        });
+        await ctx.db.insert("userToProject", {
+          workspaceId: env.org,
+          userId,
+          projectId: env.t1,
+          role: "member",
+        });
+      });
+    }
+    return sessions;
+  }
+
+  it("lists the team's members for the coach to choose from, never other people", async () => {
+    const env = await setup();
+    await withTeam(env);
     const maya = await env.addMentor("maya", env.t1);
-    const noor = await env.addMentor("noor", env.t1);
-    await maya.api.mutation(PSS.saveNote, {
+    const view = await maya.api.query(PSS.mySessions, { projectId: env.t1 });
+    expect(view.teamMembers).toEqual([
+      { userId: "amira", name: "Amira Test" },
+      { userId: "ben", name: "Ben Test" },
+    ]);
+    expect(view.questions.map((q) => q.kind)).toEqual([
+      "long_text",
+      "single_choice",
+      "scale",
+      "yes_no",
+      "members",
+      "member",
+    ]);
+  });
+
+  it("is submitted for a session, and shows as submitted", async () => {
+    const env = await setup();
+    const sessions = await withTeam(env);
+    const maya = await env.addMentor("maya", env.t1);
+    await maya.api.mutation(PSS.submitLog, {
       projectId: env.t1,
       sessionId: must(sessions[0])._id,
       answers,
     });
-    await noor.api.mutation(PSS.saveNote, {
-      projectId: env.t1,
-      sessionId: must(sessions[0])._id,
-      answers: [{ questionId: "went", value: "Updated by Noor" }],
-    });
-    expect(
-      await env.t.run((ctx) => ctx.db.query("programSessionNotes").collect()),
-    ).toHaveLength(1);
     const view = await maya.api.query(PSS.mySessions, { projectId: env.t1 });
-    expect(view.sessions[0]?.note).toMatchObject({
+    expect(view.sessions[0]?.log).toMatchObject({
       answers: [
         {
           questionId: "went",
           label: "What went well?",
-          value: "Updated by Noor",
+          value: "The intro landed",
         },
+        { questionId: "mood", value: "good" },
+        { questionId: "energy", value: "4" },
       ],
-      savedByName: "noor",
     });
-    expect(view.sessions[1]?.note).toBeNull();
+    expect(view.sessions[1]?.log).toBeNull();
   });
 
-  it("keeps the text and labels of the answers, and validates them", async () => {
+  it("flags specific team members by choosing them, and records who", async () => {
     const env = await setup();
-    const sessions = await prepared(env);
+    const sessions = await withTeam(env);
     const maya = await env.addMentor("maya", env.t1);
-    await maya.api.mutation(PSS.saveNote, {
+    await maya.api.mutation(PSS.submitLog, {
       projectId: env.t1,
       sessionId: must(sessions[0])._id,
+      answers: [
+        { questionId: "concern", value: "Yes" },
+        { questionId: "absent", userIds: ["amira", "ben"] },
+        { questionId: "poor", userIds: ["ben"] },
+      ],
+    });
+    const logs = await env.orgAdmin.query(PS.logs, {
+      programId: env.programA,
+      sessionId: must(sessions[0])._id,
+    });
+    expect(logs[0]?.answers).toEqual([
+      { questionId: "concern", label: "Any concerns?", value: "Yes" },
+      {
+        questionId: "absent",
+        label: "Who was absent?",
+        value: "Amira Test, Ben Test",
+        userIds: ["amira", "ben"],
+      },
+      {
+        questionId: "poor",
+        label: "Who behaved poorly?",
+        value: "Ben Test",
+        userIds: ["ben"],
+      },
+    ]);
+  });
+
+  it("only people on the coach's own team can be chosen", async () => {
+    const env = await setup();
+    const sessions = await withTeam(env);
+    const maya = await env.addMentor("maya", env.t1);
+    await env.t.run((ctx) =>
+      ctx.db.insert("userToProject", {
+        workspaceId: env.org,
+        userId: "elsewhere",
+        projectId: env.t2,
+        role: "member",
+      }),
+    );
+    await expect(
+      maya.api.mutation(PSS.submitLog, {
+        projectId: env.t1,
+        sessionId: must(sessions[0])._id,
+        answers: [{ questionId: "absent", userIds: ["elsewhere"] }],
+      }),
+    ).rejects.toThrow(/not on your team/);
+    // A coach of the team is not a student to flag either.
+    await expect(
+      maya.api.mutation(PSS.submitLog, {
+        projectId: env.t1,
+        sessionId: must(sessions[0])._id,
+        answers: [{ questionId: "absent", userIds: ["maya"] }],
+      }),
+    ).rejects.toThrow(/not on your team/);
+  });
+
+  it("each coach submits their own, and one coach submitting again updates theirs", async () => {
+    const env = await setup();
+    const sessions = await withTeam(env);
+    const maya = await env.addMentor("maya", env.t1);
+    const noor = await env.addMentor("noor", env.t1);
+    const sessionId = must(sessions[0])._id;
+    await maya.api.mutation(PSS.submitLog, {
+      projectId: env.t1,
+      sessionId,
       answers,
     });
-    const view = await maya.api.query(PSS.mySessions, { projectId: env.t1 });
+    await maya.api.mutation(PSS.submitLog, {
+      projectId: env.t1,
+      sessionId,
+      answers: [{ questionId: "went", value: "Updated" }],
+    });
     expect(
-      view.sessions[0]?.note?.answers.map((a) => [a.label, a.value]),
-    ).toEqual([
-      ["What went well?", "The intro landed"],
-      ["Mood", "good"],
-      ["Energy", "4"],
-    ]);
+      await env.t.run((ctx) => ctx.db.query("programSessionLogs").collect()),
+    ).toHaveLength(1);
+    expect(
+      (await noor.api.query(PSS.mySessions, { projectId: env.t1 })).sessions[0]
+        ?.log,
+    ).toBeNull();
+    await noor.api.mutation(PSS.submitLog, {
+      projectId: env.t1,
+      sessionId,
+      answers,
+    });
+    expect(
+      await env.t.run((ctx) => ctx.db.query("programSessionLogs").collect()),
+    ).toHaveLength(2);
+  });
+
+  it("validates the answers", async () => {
+    const env = await setup();
+    const sessions = await withTeam(env);
+    const maya = await env.addMentor("maya", env.t1);
     await expect(
-      maya.api.mutation(PSS.saveNote, {
+      maya.api.mutation(PSS.submitLog, {
         projectId: env.t1,
         sessionId: must(sessions[0])._id,
         answers: [{ questionId: "mood", value: "meh" }],
@@ -552,43 +691,38 @@ describe("a team's notes on sessions", () => {
     ).rejects.toThrow(/Choose an option/);
   });
 
-  it("another team's notes are separate", async () => {
+  it("another team's coaches have their own", async () => {
     const env = await setup();
-    const sessions = await prepared(env);
+    const sessions = await withTeam(env);
     const maya = await env.addMentor("maya", env.t1);
     const noor = await env.addMentor("noor", env.t2);
-    await maya.api.mutation(PSS.saveNote, {
+    await maya.api.mutation(PSS.submitLog, {
       projectId: env.t1,
       sessionId: must(sessions[0])._id,
       answers,
     });
     expect(
       (await noor.api.query(PSS.mySessions, { projectId: env.t2 })).sessions[0]
-        ?.note,
+        ?.log,
     ).toBeNull();
+    expect(
+      (await noor.api.query(PSS.mySessions, { projectId: env.t2 })).teamMembers,
+    ).toEqual([]);
   });
 
-  it("only for sessions of the team's own program, and only by its mentors", async () => {
+  it("only for sessions of the coach's own program, and only by its coaches", async () => {
     const env = await setup();
-    const sessions = await prepared(env);
+    const sessions = await withTeam(env);
     const omar = await env.addMentor("omar", env.t3);
     await expect(
-      omar.api.mutation(PSS.saveNote, {
+      omar.api.mutation(PSS.submitLog, {
         projectId: env.t3,
         sessionId: must(sessions[0])._id,
         answers,
       }),
     ).rejects.toThrow(/not found/i);
-    await env.t.run((ctx) =>
-      ctx.db.insert("userToProject", {
-        workspaceId: env.org,
-        userId: "student",
-        projectId: env.t1,
-        role: "member",
-      }),
-    );
     await expect(
-      env.as("student").mutation(PSS.saveNote, {
+      env.as("amira").mutation(PSS.submitLog, {
         projectId: env.t1,
         sessionId: must(sessions[0])._id,
         answers,
@@ -596,29 +730,44 @@ describe("a team's notes on sessions", () => {
     ).rejects.toThrow();
   });
 
-  it("an admin sees a team's notes", async () => {
+  it("the admin reviews every coach's log for a session, with the team and who submitted it", async () => {
     const env = await setup();
-    const sessions = await prepared(env);
+    const sessions = await withTeam(env);
     const maya = await env.addMentor("maya", env.t1);
-    await maya.api.mutation(PSS.saveNote, {
+    const noor = await env.addMentor("noor", env.t2);
+    const sessionId = must(sessions[0])._id;
+    await maya.api.mutation(PSS.submitLog, {
       projectId: env.t1,
-      sessionId: must(sessions[0])._id,
+      sessionId,
       answers,
     });
-    const notes = await env.orgAdmin.query(PS.notes, {
-      programId: env.programA,
-      sessionId: must(sessions[0])._id,
+    await noor.api.mutation(PSS.submitLog, {
+      projectId: env.t2,
+      sessionId,
+      answers: [{ questionId: "concern", value: "No" }],
     });
-    expect(notes).toMatchObject([
-      {
-        teamName: "Team 1",
-        savedByName: "maya",
-        answers: [
-          { label: "What went well?" },
-          { label: "Mood" },
-          { label: "Energy" },
-        ],
-      },
+    const logs = await env.orgAdmin.query(PS.logs, {
+      programId: env.programA,
+      sessionId,
+    });
+    expect(logs.map((l) => [l.teamName, l.submittedByName])).toEqual([
+      ["Team 1", "maya"],
+      ["Team 2", "noor"],
     ]);
+    // And counts them in the session list.
+    expect((await get(env)).sessions[0]).toMatchObject({ logCount: 2 });
+    expect((await get(env)).sessions[1]).toMatchObject({ logCount: 0 });
+  });
+
+  it("only admins can read the logs", async () => {
+    const env = await setup();
+    const sessions = await withTeam(env);
+    const maya = await env.addMentor("maya", env.t1);
+    await expect(
+      maya.api.query(PS.logs, {
+        programId: env.programA,
+        sessionId: must(sessions[0])._id,
+      }),
+    ).rejects.toThrow();
   });
 });

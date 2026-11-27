@@ -40,9 +40,10 @@ const GET = "programStructure:get";
 const PREVIEW = "programStructure:preview";
 const SAVE = "programStructure:save";
 const SAVE_SESSION = "programStructure:saveSession";
-const SAVE_QUESTIONS = "programStructure:saveNoteQuestions";
+const SAVE_QUESTIONS = "programStructure:saveLogQuestions";
 
 const session = (n: number, over: Record<string, unknown> = {}) => ({
+  logCount: 0,
   _id: `s${n}`,
   _creationTime: 1,
   programId,
@@ -234,7 +235,7 @@ describe("the list of sessions", () => {
         session(3),
       ],
     });
-    queries.set("programStructure:notes", []);
+    queries.set("programStructure:logs", []);
   });
 
   it("lists every session in order, saying what each holds", () => {
@@ -246,6 +247,17 @@ describe("the list of sessions", () => {
     expect(items[1]).toContain("Coaches: has content");
     expect(items[1]).toContain("Everyone: empty");
     expect(items[2]).toContain("Coaches: empty");
+  });
+
+  it("says how many coach logs each session has", () => {
+    queries.set(GET, {
+      structure: structure(),
+      sessions: [session(1, { logCount: 3 }), session(2)],
+    });
+    view();
+    const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toContain("Logs: 3");
+    expect(rows[1]).toContain("Logs: 0");
   });
 
   it("opens a session with the coaches-only and everyone parts apart", () => {
@@ -312,20 +324,28 @@ describe("the list of sessions", () => {
     ]);
   });
 
-  it("shows each team's note on the session", () => {
-    queries.set("programStructure:notes", [
+  it("shows each coach's log on the session", () => {
+    queries.set("programStructure:logs", [
       {
         teamName: "Orca Fundraiser",
-        savedByName: "Maya",
-        savedAt: 1,
+        projectId: "t1",
+        submittedByName: "Maya",
+        submittedAt: 1,
         answers: [
           { questionId: "q", label: "What went well?", value: "The intro" },
+          {
+            questionId: "a",
+            label: "Who was absent?",
+            value: "Amira K, Ben T",
+            userIds: ["u1", "u2"],
+          },
         ],
       },
     ]);
     view();
     fireEvent.click(screen.getByRole("button", { name: "Kickoff" }));
-    expect(screen.getByText("Notes from teams")).toBeTruthy();
+    expect(screen.getByText("Logs from coaches")).toBeTruthy();
+    expect(screen.getByText("Amira K, Ben T")).toBeTruthy();
     expect(screen.getByText("The intro")).toBeTruthy();
     expect(screen.getByText("What went well?")).toBeTruthy();
   });
@@ -339,11 +359,11 @@ describe("the list of sessions", () => {
   });
 });
 
-describe("the questions coaches answer", () => {
+describe("the questions in the post-session log", () => {
   beforeEach(() => {
     queries.set(GET, {
       structure: structure({
-        noteQuestions: [
+        logQuestions: [
           { id: "a", label: "What went well?", kind: "long_text" },
         ],
       }),
@@ -354,16 +374,16 @@ describe("the questions coaches answer", () => {
   it("starts from the saved questions", () => {
     view();
     expect(
-      screen.getByLabelText<HTMLInputElement>("Note question 1").value,
+      screen.getByLabelText<HTMLInputElement>("Log question 1").value,
     ).toBe("What went well?");
   });
 
   it("adds a choice question and saves it with its options", async () => {
     view();
     fireEvent.click(screen.getByRole("button", { name: "Add a question" }));
-    change("Note question 2", "Mood");
-    choose("Kind of note question 2", "Choose one");
-    change("Choices for note question 2, one per line", "good\nbad");
+    change("Log question 2", "Mood");
+    choose("Kind of log question 2", "Choose one");
+    change("Choices for log question 2, one per line", "good\nbad");
     fireEvent.click(screen.getByRole("button", { name: "Save questions" }));
     await waitFor(() =>
       expect(mutations.get(SAVE_QUESTIONS)).toHaveBeenCalled(),
@@ -390,9 +410,40 @@ describe("the questions coaches answer", () => {
     );
   });
 
+  it("offers team-member questions, so coaches choose people instead of typing names", async () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Add a question" }));
+    change("Log question 2", "Who was absent?");
+    choose("Kind of log question 2", "Team members (pick several)");
+    fireEvent.click(screen.getByRole("button", { name: "Add a question" }));
+    change("Log question 3", "Who needs support?");
+    choose("Kind of log question 3", "Team member (pick one)");
+    fireEvent.click(screen.getByRole("button", { name: "Save questions" }));
+    await waitFor(() =>
+      expect(mutations.get(SAVE_QUESTIONS)).toHaveBeenCalled(),
+    );
+    const args = mutations.get(SAVE_QUESTIONS)?.mock.calls[0]?.[0] as {
+      questions: { label: string; kind: string }[];
+    };
+    expect(args.questions.map((q) => [q.label, q.kind])).toEqual([
+      ["What went well?", "long_text"],
+      ["Who was absent?", "members"],
+      ["Who needs support?", "member"],
+    ]);
+  });
+
+  it("has a yes or no kind for flags", () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Add a question" }));
+    fireEvent.click(
+      screen.getByRole("combobox", { name: "Kind of log question 2" }),
+    );
+    expect(screen.getByRole("option", { name: "Yes or no" })).toBeTruthy();
+  });
+
   it("is not offered before the sessions exist", () => {
     queries.set(GET, { structure: null, sessions: [] });
     view();
-    expect(screen.queryByText("Session notes")).toBeNull();
+    expect(screen.queryByText("Post-session log")).toBeNull();
   });
 });

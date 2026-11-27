@@ -8,12 +8,12 @@ import {
   DEFAULT_SESSION_LABEL,
   DEFAULT_SESSIONS_LABEL,
 } from "../programStructure";
-import { cleanNoteAnswers } from "../programStructureRules";
+import { cleanLogAnswers } from "../programStructureRules";
 import { mentorMutation, mentorQuery } from "./access";
 
 /**
  * A program's sessions as coaches and team members read them. A coach sees both
- * parts of each session and answers the program's note questions for their team
+ * parts of each session and submits a post-session log for the program's admin
  * after it; a team member sees only the part for everyone. The coaches-only part
  * is never sent to anyone else.
  */
@@ -54,21 +54,47 @@ async function structureOf(
       session: structure?.sessionLabel ?? DEFAULT_SESSION_LABEL,
       sessions: structure?.sessionsLabel ?? DEFAULT_SESSIONS_LABEL,
     },
-    questions: structure?.noteQuestions ?? [],
+    questions: structure?.logQuestions ?? [],
   };
 }
 
-/** The full list for a coach: both parts of every session, and the team's notes. */
+/** The students on a team, by name, for a coach to choose from in their log. */
+async function teamMembersOf(
+  ctx: Pick<QueryCtx, "db">,
+  projectId: Doc<"projects">["_id"],
+) {
+  const links = await ctx.db
+    .query("userToProject")
+    .withIndex("by_projectId_and_role", (q) =>
+      q.eq("projectId", projectId).eq("role", "member"),
+    )
+    .collect();
+  const people = [];
+  for (const link of links) {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_authId", (q) => q.eq("authId", link.userId))
+      .unique();
+    const name = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim();
+    people.push({
+      userId: link.userId,
+      name: name === "" ? (user?.email ?? link.userId) : name,
+    });
+  }
+  return people.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The full list for a coach: both parts of every session, and their own logs. */
 export const mySessions = mentorQuery({
   args: {},
   handler: async (ctx) => {
     const { sessions, labels, questions } = await structureOf(ctx, ctx.project);
     const out = [];
     for (const session of sessions) {
-      const note = await ctx.db
-        .query("programSessionNotes")
-        .withIndex("by_project_and_session", (q) =>
-          q.eq("projectId", ctx.project._id).eq("sessionId", session._id),
+      const log = await ctx.db
+        .query("programSessionLogs")
+        .withIndex("by_mentor_and_session", (q) =>
+          q.eq("mentorId", ctx.mentor._id).eq("sessionId", session._id),
         )
         .unique();
       out.push({
@@ -77,24 +103,35 @@ export const mySessions = mentorQuery({
         title: session.title,
         coachContent: await withFile(ctx, session.coachContent),
         sharedContent: await withFile(ctx, session.sharedContent),
-        note: note
-          ? {
-              answers: note.answers,
-              savedByName: note.savedByName,
-              savedAt: note.savedAt,
-            }
+        log: log
+          ? { answers: log.answers, submittedAt: log.submittedAt }
           : null,
       });
     }
-    return { labels, questions, sessions: out };
+    return {
+      labels,
+      questions,
+      teamMembers: await teamMembersOf(ctx, ctx.project._id),
+      sessions: out,
+    };
   },
 });
 
-/** A team's note on a session. One per team: any of its coaches can change it. */
-export const saveNote = mentorMutation({
+/**
+ * A coach's post-session log, for the program's admin to review. One per coach
+ * per session; submitting again updates it. Questions about team members take
+ * people chosen from the coach's own team.
+ */
+export const submitLog = mentorMutation({
   args: {
     sessionId: v.id("programSessions"),
-    answers: v.array(v.object({ questionId: v.string(), value: v.string() })),
+    answers: v.array(
+      v.object({
+        questionId: v.string(),
+        value: v.optional(v.string()),
+        userIds: v.optional(v.array(v.string())),
+      }),
+    ),
   },
   returns: v.null(),
   handler: async (ctx, { sessionId, answers }) => {
@@ -107,27 +144,31 @@ export const saveNote = mentorMutation({
       throw new ConvexError("Session not found");
     }
     const { questions } = await structureOf(ctx, ctx.project);
-    const cleaned = cleanNoteAnswers(questions, answers);
-    const fields = {
-      answers: cleaned,
-      savedBy: ctx.userId,
-      savedByName: ctx.mentor.name,
-      savedAt: Date.now(),
-    };
+    const cleaned = cleanLogAnswers(
+      questions,
+      answers,
+      await teamMembersOf(ctx, ctx.project._id),
+    );
+    const now = Date.now();
     const existing = await ctx.db
-      .query("programSessionNotes")
-      .withIndex("by_project_and_session", (q) =>
-        q.eq("projectId", ctx.project._id).eq("sessionId", sessionId),
+      .query("programSessionLogs")
+      .withIndex("by_mentor_and_session", (q) =>
+        q.eq("mentorId", ctx.mentor._id).eq("sessionId", sessionId),
       )
       .unique();
     if (existing) {
-      await ctx.db.patch(existing._id, fields);
+      await ctx.db.patch(existing._id, { answers: cleaned, updatedAt: now });
     } else {
-      await ctx.db.insert("programSessionNotes", {
+      await ctx.db.insert("programSessionLogs", {
         programId: session.programId,
         sessionId,
         projectId: ctx.project._id,
-        ...fields,
+        mentorId: ctx.mentor._id,
+        answers: cleaned,
+        submittedBy: ctx.userId,
+        submittedByName: ctx.mentor.name,
+        submittedAt: now,
+        updatedAt: now,
       });
     }
     return null;

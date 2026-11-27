@@ -52,9 +52,12 @@ export type QuestionKind =
   | "short_text"
   | "long_text"
   | "single_choice"
-  | "scale";
+  | "scale"
+  | "yes_no"
+  | "member"
+  | "members";
 
-export interface NoteQuestionForm {
+export interface LogQuestionForm {
   id: string;
   label: string;
   kind: QuestionKind;
@@ -62,7 +65,7 @@ export interface NoteQuestionForm {
   options: string;
 }
 
-export const newQuestion = (): NoteQuestionForm => ({
+export const newQuestion = (): LogQuestionForm => ({
   id: crypto.randomUUID(),
   label: "",
   kind: "long_text",
@@ -78,7 +81,7 @@ export function questionsToForm(
         options?: string[] | undefined;
       }[]
     | undefined,
-): NoteQuestionForm[] {
+): LogQuestionForm[] {
   return (questions ?? []).map((q) => ({
     id: q.id,
     label: q.label,
@@ -87,7 +90,7 @@ export function questionsToForm(
   }));
 }
 
-export function questionsToArgs(forms: NoteQuestionForm[]) {
+export function questionsToArgs(forms: LogQuestionForm[]) {
   return forms.map((q) => ({
     id: q.id,
     label: q.label,

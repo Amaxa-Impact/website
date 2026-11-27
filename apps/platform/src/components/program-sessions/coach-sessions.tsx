@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import {
+  Choice,
   EmptyState,
   errorText,
   FormError,
 } from "@/components/mentor-portal/shared";
-import { IconCircleCheck } from "@tabler/icons-react";
+import { IconCircleCheck, IconPlus, IconX } from "@tabler/icons-react";
 import { useMutation, useQuery } from "convex/react";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
 import { api } from "@amaxa/backend/_generated/api";
-import { Badge } from "@amaxa/ui/badge";
 import { Button } from "@amaxa/ui/button";
 import { Card, CardContent } from "@amaxa/ui/card";
 import { Input } from "@amaxa/ui/input";
@@ -28,85 +28,202 @@ type Data = NonNullable<
 >;
 type Session = Data["sessions"][number];
 type Question = Data["questions"][number];
+type TeamMember = Data["teamMembers"][number];
 
-const savedAt = new Intl.DateTimeFormat(undefined, {
+const submittedOn = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   month: "short",
 });
 
-function Field({
+/** What a log answer is while the coach fills it in: text, or people chosen. */
+interface Answer {
+  value: string;
+  userIds: string[];
+}
+
+const NO_ONE = "none";
+
+function PeoplePicker({
   question,
-  value,
+  teamMembers,
+  chosen,
   onChange,
 }: {
   question: Question;
-  value: string;
-  onChange: (value: string) => void;
+  teamMembers: TeamMember[];
+  chosen: string[];
+  onChange: (userIds: string[]) => void;
 }) {
-  const id = `note-${question.id}`;
-  if (question.kind === "long_text") {
+  const nameOf = (id: string) =>
+    teamMembers.find((m) => m.userId === id)?.name ?? id;
+  const several = question.kind === "members";
+
+  if (teamMembers.length === 0) {
     return (
       <div className="space-y-1.5">
-        <Label htmlFor={id}>{question.label}</Label>
-        <Textarea
-          id={id}
-          onChange={(e) => onChange(e.target.value)}
-          rows={4}
-          value={value}
+        <p className="text-sm font-medium">{question.label}</p>
+        <p className="text-muted-foreground text-sm">
+          There are no team members to choose from yet.
+        </p>
+      </div>
+    );
+  }
+  if (!several) {
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={`log-${question.id}`}>{question.label}</Label>
+        <Choice
+          className="w-64"
+          id={`log-${question.id}`}
+          onChange={(id) => onChange(id === NO_ONE ? [] : [id])}
+          options={[
+            { value: NO_ONE, label: "No one" },
+            ...teamMembers.map((m) => ({ value: m.userId, label: m.name })),
+          ]}
+          value={chosen[0] ?? NO_ONE}
         />
       </div>
     );
   }
-  if (question.kind === "short_text") {
-    return (
-      <div className="space-y-1.5">
-        <Label htmlFor={id}>{question.label}</Label>
-        <Input
-          id={id}
-          onChange={(e) => onChange(e.target.value)}
-          value={value}
-        />
-      </div>
-    );
-  }
-  const options =
-    question.kind === "scale"
-      ? ["1", "2", "3", "4", "5"]
-      : (question.options ?? []);
+  const remaining = teamMembers.filter((m) => !chosen.includes(m.userId));
   return (
-    <fieldset className="space-y-1.5">
-      <legend className="text-sm font-medium">{question.label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <Button
-            aria-pressed={value === option}
-            key={option}
-            onClick={() => onChange(value === option ? "" : option)}
-            size="sm"
-            type="button"
-            variant={value === option ? "default" : "outline"}
-          >
-            {option}
-          </Button>
-        ))}
-      </div>
-    </fieldset>
+    <div className="space-y-1.5">
+      <Label htmlFor={`log-${question.id}`}>{question.label}</Label>
+      {chosen.length > 0 && (
+        <ul
+          aria-label={`Chosen for ${question.label}`}
+          className="flex flex-wrap gap-2"
+        >
+          {chosen.map((id) => (
+            <li
+              className="bg-secondary flex items-center gap-1 rounded-full py-0.5 pr-1 pl-3 text-sm"
+              key={id}
+            >
+              {nameOf(id)}
+              <Button
+                aria-label={`Remove ${nameOf(id)}`}
+                onClick={() => onChange(chosen.filter((x) => x !== id))}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+              >
+                <IconX />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {remaining.length > 0 && (
+        <Choice
+          className="w-64"
+          id={`log-${question.id}`}
+          onChange={(id) => onChange([...chosen, id])}
+          options={remaining.map((m) => ({ value: m.userId, label: m.name }))}
+          placeholder={
+            chosen.length === 0 ? "Choose people" : "Add another person"
+          }
+          value=""
+        />
+      )}
+    </div>
   );
 }
 
-function NoteForm({
+function Field({
+  question,
+  teamMembers,
+  answer,
+  onChange,
+}: {
+  question: Question;
+  teamMembers: TeamMember[];
+  answer: Answer;
+  onChange: (answer: Answer) => void;
+}) {
+  const id = `log-${question.id}`;
+  const setValue = (value: string) => onChange({ ...answer, value });
+  switch (question.kind) {
+    case "member":
+    case "members":
+      return (
+        <PeoplePicker
+          chosen={answer.userIds}
+          onChange={(userIds) => onChange({ ...answer, userIds })}
+          question={question}
+          teamMembers={teamMembers}
+        />
+      );
+    case "long_text":
+      return (
+        <div className="space-y-1.5">
+          <Label htmlFor={id}>{question.label}</Label>
+          <Textarea
+            id={id}
+            onChange={(e) => setValue(e.target.value)}
+            rows={4}
+            value={answer.value}
+          />
+        </div>
+      );
+    case "short_text":
+      return (
+        <div className="space-y-1.5">
+          <Label htmlFor={id}>{question.label}</Label>
+          <Input
+            id={id}
+            onChange={(e) => setValue(e.target.value)}
+            value={answer.value}
+          />
+        </div>
+      );
+    default: {
+      const options =
+        question.kind === "scale"
+          ? ["1", "2", "3", "4", "5"]
+          : question.kind === "yes_no"
+            ? ["Yes", "No"]
+            : (question.options ?? []);
+      return (
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium">{question.label}</legend>
+          <div className="flex flex-wrap gap-2">
+            {options.map((option) => (
+              <Button
+                aria-pressed={answer.value === option}
+                key={option}
+                onClick={() => setValue(answer.value === option ? "" : option)}
+                size="sm"
+                type="button"
+                variant={answer.value === option ? "default" : "outline"}
+              >
+                {option}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
+  }
+}
+
+function LogForm({
   projectId,
   session,
   questions,
+  teamMembers,
 }: {
   projectId: Id<"projects">;
   session: Session;
   questions: Question[];
+  teamMembers: TeamMember[];
 }) {
-  const save = useMutation(api.mentorPortal.programSessions.saveNote);
-  const [values, setValues] = useState<Record<string, string>>(() =>
+  const submit = useMutation(api.mentorPortal.programSessions.submitLog);
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() =>
     Object.fromEntries(
-      (session.note?.answers ?? []).map((a) => [a.questionId, a.value]),
+      (session.log?.answers ?? []).map((a) => [
+        a.questionId,
+        { value: a.value, userIds: a.userIds ?? [] },
+      ]),
     ),
   );
   const [error, setError] = useState<string | null>(null);
@@ -115,24 +232,26 @@ function NoteForm({
   if (questions.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
-        No note questions have been set for this program yet.
+        The program admin has not set the log questions yet.
       </p>
     );
   }
   return (
     <form
-      className="space-y-3"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         setBusy(true);
         setError(null);
-        save({
+        submit({
           projectId,
           sessionId: session.id,
-          answers: questions.map((q) => ({
-            questionId: q.id,
-            value: values[q.id] ?? "",
-          })),
+          answers: questions.map((q) => {
+            const answer = answers[q.id];
+            return q.kind === "member" || q.kind === "members"
+              ? { questionId: q.id, userIds: answer?.userIds ?? [] }
+              : { questionId: q.id, value: answer?.value ?? "" };
+          }),
         })
           .catch((err: unknown) => setError(errorText(err)))
           .finally(() => setBusy(false));
@@ -140,23 +259,23 @@ function NoteForm({
     >
       {questions.map((q) => (
         <Field
+          answer={answers[q.id] ?? { value: "", userIds: [] }}
           key={q.id}
-          onChange={(value) =>
-            setValues((current) => ({ ...current, [q.id]: value }))
+          onChange={(answer) =>
+            setAnswers((current) => ({ ...current, [q.id]: answer }))
           }
           question={q}
-          value={values[q.id] ?? ""}
+          teamMembers={teamMembers}
         />
       ))}
       <FormError message={error} />
       <div className="flex items-center gap-3">
         <Button disabled={busy} type="submit">
-          {session.note ? "Update note" : "Save note"}
+          {session.log ? "Update log" : "Submit log"}
         </Button>
-        {session.note && (
+        {session.log && (
           <p className="text-muted-foreground text-xs" role="status">
-            Saved by {session.note.savedByName} on{" "}
-            {savedAt.format(session.note.savedAt)}
+            Submitted on {submittedOn.format(session.log.submittedAt)}
           </p>
         )}
       </div>
@@ -168,12 +287,14 @@ function SessionRow({
   projectId,
   session,
   questions,
+  teamMembers,
   open,
   onToggle,
 }: {
   projectId: Id<"projects">;
   session: Session;
   questions: Question[];
+  teamMembers: TeamMember[];
   open: boolean;
   onToggle: () => void;
 }) {
@@ -193,13 +314,16 @@ function SessionRow({
             <span className="min-w-40 flex-1 text-sm font-medium">
               {session.title}
             </span>
-            {session.note ? (
+            {session.log ? (
               <span className="text-success flex items-center gap-1 text-xs">
                 <IconCircleCheck aria-hidden className="size-4" />
-                Note saved
+                Log submitted
               </span>
             ) : (
-              <Badge variant="secondary">No note yet</Badge>
+              <span className="text-primary flex items-center gap-1 text-sm font-medium">
+                <IconPlus aria-hidden className="size-4" />
+                Submit session log
+              </span>
             )}
           </button>
           {open && (
@@ -226,14 +350,17 @@ function SessionRow({
                   Nothing has been added to this session yet.
                 </p>
               )}
-              <section aria-label="Your note" className="space-y-2">
-                <h3 className="text-sm font-semibold">
-                  Your note for your team
-                </h3>
-                <NoteForm
+              <section aria-label="Post-session log" className="space-y-2">
+                <h3 className="text-sm font-semibold">Post-session log</h3>
+                <p className="text-muted-foreground text-xs">
+                  For the program admin to review. Flag anything that needs
+                  follow-up, such as attendance or a student who needs support.
+                </p>
+                <LogForm
                   projectId={projectId}
                   questions={questions}
                   session={session}
+                  teamMembers={teamMembers}
                 />
               </section>
             </div>
@@ -246,7 +373,7 @@ function SessionRow({
 
 /**
  * The program's full list of sessions for a coach: what is for coaches and what
- * is shared, and a note to write for their team after each one.
+ * is shared, and a post-session log to submit after each one.
  */
 export function CoachSessions({ projectId }: { projectId: Id<"projects"> }) {
   const data = useQuery(api.mentorPortal.programSessions.mySessions, {
@@ -272,6 +399,7 @@ export function CoachSessions({ projectId }: { projectId: Id<"projects"> }) {
           projectId={projectId}
           questions={data.questions}
           session={session}
+          teamMembers={data.teamMembers}
         />
       ))}
     </ol>

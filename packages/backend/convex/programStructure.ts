@@ -8,10 +8,10 @@ import { assertWebUrl, requireText } from "./mentorPortal/access";
 import { cleanResources } from "./mentorPortal/trainingFields";
 import { requireLibraryAdmin } from "./mentorPortal/trainingHub";
 import {
-  logQuestionValidator,
   sessionContentValidator,
+  sessionLogQuestionValidator,
 } from "./mentorPortal/validators";
-import { cleanNoteQuestions, sessionCount } from "./programStructureRules";
+import { cleanLogQuestions, sessionCount } from "./programStructureRules";
 
 /**
  * A program's structure: how long it runs and how often it meets, which makes
@@ -102,9 +102,20 @@ export const get = query({
   handler: async (ctx, { programId }) => {
     await requireLibraryAdmin(ctx, programId);
     const program = await ctx.db.get(programId);
+    const sessions = await sessionsOf(ctx, programId);
     return {
       structure: program?.structure ?? null,
-      sessions: await sessionsOf(ctx, programId),
+      sessions: await Promise.all(
+        sessions.map(async (session) => ({
+          ...session,
+          logCount: (
+            await ctx.db
+              .query("programSessionLogs")
+              .withIndex("by_session", (q) => q.eq("sessionId", session._id))
+              .collect()
+          ).length,
+        })),
+      ),
     };
   },
 });
@@ -127,16 +138,16 @@ export const preview = query({
   },
 });
 
-/** Removes a session, the notes on it and any files it holds. */
+/** Removes a session, the logs on it and any files it holds. */
 async function deleteSession(
   ctx: MutationCtx,
   session: Doc<"programSessions">,
 ) {
-  const notes = await ctx.db
-    .query("programSessionNotes")
+  const logs = await ctx.db
+    .query("programSessionLogs")
     .withIndex("by_session", (q) => q.eq("sessionId", session._id))
     .collect();
-  for (const note of notes) await ctx.db.delete(note._id);
+  for (const log of logs) await ctx.db.delete(log._id);
   for (const part of [session.coachContent, session.sharedContent]) {
     if (part?.fileStorageId) await ctx.storage.delete(part.fileStorageId);
   }
@@ -191,9 +202,7 @@ export const save = mutation({
         frequency,
         sessionLabel: label,
         sessionsLabel: plural,
-        ...(before?.noteQuestions
-          ? { noteQuestions: before.noteQuestions }
-          : {}),
+        ...(before?.logQuestions ? { logQuestions: before.logQuestions } : {}),
       },
     });
 
@@ -265,11 +274,11 @@ export const saveSession = mutation({
   },
 });
 
-/** The questions coaches answer after each session. */
-export const saveNoteQuestions = mutation({
+/** The questions in the post-session log coaches submit. */
+export const saveLogQuestions = mutation({
   args: {
     programId: v.id("programs"),
-    questions: v.array(logQuestionValidator),
+    questions: v.array(sessionLogQuestionValidator),
   },
   returns: v.null(),
   handler: async (ctx, { programId, questions }) => {
@@ -283,7 +292,7 @@ export const saveNoteQuestions = mutation({
     await ctx.db.patch(programId, {
       structure: {
         ...program.structure,
-        noteQuestions: cleanNoteQuestions(questions),
+        logQuestions: cleanLogQuestions(questions),
       },
     });
     return null;
@@ -300,8 +309,8 @@ export const generateUploadUrl = mutation({
   },
 });
 
-/** Every team's note on one session. */
-export const notes = query({
+/** Every coach's post-session log for one session, for the admin to review. */
+export const logs = query({
   args: { programId: v.id("programs"), sessionId: v.id("programSessions") },
   handler: async (ctx, { programId, sessionId }) => {
     await requireLibraryAdmin(ctx, programId);
@@ -310,19 +319,24 @@ export const notes = query({
       throw new ConvexError("Session not found");
     }
     const found = await ctx.db
-      .query("programSessionNotes")
+      .query("programSessionLogs")
       .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
       .collect();
     const rows = [];
-    for (const note of found) {
-      const team = await ctx.db.get(note.projectId);
+    for (const log of found) {
+      const team = await ctx.db.get(log.projectId);
       rows.push({
         teamName: team?.name ?? "",
-        answers: note.answers,
-        savedByName: note.savedByName,
-        savedAt: note.savedAt,
+        projectId: log.projectId,
+        answers: log.answers,
+        submittedByName: log.submittedByName,
+        submittedAt: log.submittedAt,
       });
     }
-    return rows.sort((a, b) => a.teamName.localeCompare(b.teamName));
+    return rows.sort(
+      (a, b) =>
+        a.teamName.localeCompare(b.teamName) ||
+        a.submittedByName.localeCompare(b.submittedByName),
+    );
   },
 });

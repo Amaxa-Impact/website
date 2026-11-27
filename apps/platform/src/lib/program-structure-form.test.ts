@@ -36,7 +36,7 @@ describe("a part of a session in the form", () => {
   });
 });
 
-describe("the note questions in the form", () => {
+describe("the log questions in the form", () => {
   it("round-trips, with choices one per line", () => {
     const stored = [
       { id: "a", label: "Notes", kind: "long_text" as const },
@@ -66,6 +66,20 @@ describe("the note questions in the form", () => {
         { id: "a", label: "Q", kind: "scale", options: "x\ny" },
       ]),
     ).toEqual([{ id: "a", label: "Q", kind: "scale" }]);
+  });
+
+  it("keeps the team-member and yes/no kinds, with no options", () => {
+    const form = questionsToForm([
+      { id: "a", label: "Absent?", kind: "members" },
+      { id: "b", label: "Behaved poorly?", kind: "member" },
+      { id: "c", label: "Concerns?", kind: "yes_no" },
+    ]);
+    expect(form.map((q) => q.kind)).toEqual(["members", "member", "yes_no"]);
+    expect(questionsToArgs(form)).toEqual([
+      { id: "a", label: "Absent?", kind: "members" },
+      { id: "b", label: "Behaved poorly?", kind: "member" },
+      { id: "c", label: "Concerns?", kind: "yes_no" },
+    ]);
   });
 
   it("no questions yet is an empty list", () => {

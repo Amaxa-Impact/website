@@ -2,7 +2,7 @@
 
 import type {
   ContentForm,
-  NoteQuestionForm,
+  LogQuestionForm,
   QuestionKind,
 } from "@/lib/program-structure-form";
 import { useState } from "react";
@@ -30,7 +30,7 @@ import { Textarea } from "@amaxa/ui/textarea";
 import { ContentFields } from "./content-fields";
 
 type Unit = "days" | "weeks" | "months";
-type Session = Doc<"programSessions">;
+type Session = Doc<"programSessions"> & { logCount: number };
 
 const UNITS = [
   { value: "days", label: "days" },
@@ -40,8 +40,11 @@ const UNITS = [
 const KINDS: { value: QuestionKind; label: string }[] = [
   { value: "long_text", label: "Long answer" },
   { value: "short_text", label: "Short answer" },
+  { value: "yes_no", label: "Yes or no" },
   { value: "single_choice", label: "Choose one" },
   { value: "scale", label: "Scale of 1 to 5" },
+  { value: "member", label: "Team member (pick one)" },
+  { value: "members", label: "Team members (pick several)" },
 ];
 
 function SpanInput({
@@ -95,7 +98,7 @@ function SessionEditor({
 }) {
   const save = useMutation(api.programStructure.saveSession);
   const generateUploadUrl = useMutation(api.programStructure.generateUploadUrl);
-  const notes = useQuery(api.programStructure.notes, {
+  const logs = useQuery(api.programStructure.logs, {
     programId,
     sessionId: session._id,
   });
@@ -176,23 +179,23 @@ function SessionEditor({
               value={shared}
             />
           </section>
-          {notes && notes.length > 0 && (
+          {logs && logs.length > 0 && (
             <section className="space-y-2 border-t pt-4">
-              <h3 className="text-sm font-semibold">Notes from teams</h3>
-              {notes.map((note) => (
+              <h3 className="text-sm font-semibold">Logs from coaches</h3>
+              {logs.map((log) => (
                 <div
                   className="rounded-lg border p-3 text-sm"
-                  key={note.teamName}
+                  key={`${log.teamName}-${log.submittedByName}`}
                 >
                   <p className="font-medium">
-                    {note.teamName}
+                    {log.teamName}
                     <span className="text-muted-foreground font-normal">
                       {" "}
-                      · {note.savedByName}
+                      · {log.submittedByName}
                     </span>
                   </p>
                   <dl className="mt-1 space-y-1">
-                    {note.answers.map((a) => (
+                    {log.answers.map((a) => (
                       <div key={a.questionId}>
                         <dt className="text-muted-foreground text-xs">
                           {a.label}
@@ -219,49 +222,53 @@ function SessionEditor({
   );
 }
 
-function NoteQuestions({
+function LogQuestions({
   programId,
   initial,
 }: {
   programId: Id<"programs">;
-  initial: NoteQuestionForm[];
+  initial: LogQuestionForm[];
 }) {
-  const save = useMutation(api.programStructure.saveNoteQuestions);
+  const save = useMutation(api.programStructure.saveLogQuestions);
   const [questions, setQuestions] = useState(initial);
-  const update = (id: string, patch: Partial<NoteQuestionForm>) =>
+  const update = (id: string, patch: Partial<LogQuestionForm>) =>
     setQuestions(questions.map((q) => (q.id === id ? { ...q, ...patch } : q)));
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Session notes</CardTitle>
+        <CardTitle className="text-base">Post-session log</CardTitle>
         <p className="text-muted-foreground text-sm">
-          What coaches answer for their team after each session.
+          What coaches submit after each session, for you to review: attendance,
+          concerns, anything that needs follow-up. A team-member question lets
+          them choose people from their team in a dropdown, instead of typing
+          names.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
         {questions.length === 0 && (
           <p className="text-muted-foreground text-sm">
-            No questions yet. Add the questions you want coaches to answer.
+            No questions yet. Add the questions you want coaches to answer in
+            their log.
           </p>
         )}
         {questions.map((q, i) => (
           <div className="space-y-2 rounded-lg border p-3" key={q.id}>
             <Input
-              aria-label={`Note question ${i + 1}`}
+              aria-label={`Log question ${i + 1}`}
               onChange={(e) => update(q.id, { label: e.target.value })}
               placeholder="Question"
               value={q.label}
             />
             <Choice
               className="w-48"
-              label={`Kind of note question ${i + 1}`}
+              label={`Kind of log question ${i + 1}`}
               onChange={(kind) => update(q.id, { kind: kind as QuestionKind })}
               options={KINDS}
               value={q.kind}
             />
             {q.kind === "single_choice" && (
               <Textarea
-                aria-label={`Choices for note question ${i + 1}, one per line`}
+                aria-label={`Choices for log question ${i + 1}, one per line`}
                 onChange={(e) => update(q.id, { options: e.target.value })}
                 placeholder="Choices, one per line"
                 value={q.options}
@@ -309,7 +316,7 @@ function NoteQuestions({
 /**
  * A program's structure: how long it runs and how often it meets, the numbered
  * sessions that makes, what is in each (for coaches only, and for everyone),
- * and the questions coaches answer after each one.
+ * and the questions in the log coaches submit after each one.
  */
 function StructureBody({
   programId,
@@ -502,6 +509,9 @@ function StructureBody({
                     <Badge variant={s.sharedContent ? "default" : "secondary"}>
                       Everyone: {s.sharedContent ? "has content" : "empty"}
                     </Badge>
+                    <Badge variant={s.logCount > 0 ? "default" : "secondary"}>
+                      Logs: {s.logCount}
+                    </Badge>
                     <Button
                       onClick={() => setEditing(s._id)}
                       size="sm"
@@ -515,9 +525,9 @@ function StructureBody({
               )}
             </ol>
           )}
-          <NoteQuestions
-            initial={questionsToForm(structure.noteQuestions)}
-            key={JSON.stringify(structure.noteQuestions ?? [])}
+          <LogQuestions
+            initial={questionsToForm(structure.logQuestions)}
+            key={JSON.stringify(structure.logQuestions ?? [])}
             programId={programId}
           />
         </>
@@ -529,7 +539,7 @@ function StructureBody({
 /**
  * A program's structure: how long it runs and how often it meets, the numbered
  * sessions that makes, what is in each (for coaches only, and for everyone),
- * and the questions coaches answer after each one.
+ * and the questions in the log coaches submit after each one.
  */
 export function ProgramStructure({ programId }: { programId: Id<"programs"> }) {
   const data = useQuery(api.programStructure.get, { programId });

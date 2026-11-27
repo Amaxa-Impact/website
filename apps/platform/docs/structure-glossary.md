@@ -330,12 +330,18 @@ Under the Teams list on a program's Home, admins set the **Program Structure**:
   Training Hub session (text with formatting, video, link, file, resources):
   **Coaches only** and **Visible to everyone**. The coaches-only part is never
   sent to team members.
-- **Session notes:** the admin sets the questions (long answer, short answer,
-  choose one, 1 to 5). After each session a coach writes **one note per team**;
-  any coach on the team can update it. Admins see each team's note when they
-  open the session.
+- **Post-session log** (not notes for the team): after each session a coach
+  submits a log for the **program admin to review**, to flag attendance, a
+  student who is behaving poorly or needs support, and so on. The admin sets the
+  standard questions here (long answer, short answer, yes or no, choose one, 1 to
+  5, **team member (pick one)** and **team members (pick several)**). Team-member
+  questions are dropdowns of the coach's own team's students, never typed names,
+  and the log keeps who was chosen (user ids) as well as their names, so a later
+  admin dashboard can find students who need check-ins. Each coach submits their
+  own log per session and can update it. Admins read every coach's logs under the
+  session in Program Structure (with a count per session).
 
 Who sees it: coaches see the full list under **Mentor Hub > Sessions** (both
-parts, and the note form; older per-mentee logs stay below it for coaches who
+parts, and "Submit session log" with the log form; older per-mentee logs stay below it for coaches who
 have assignments). Team members see the shared part, only for sessions that have
 something shared, in a Sessions section on their Home.

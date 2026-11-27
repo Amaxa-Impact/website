@@ -14,6 +14,8 @@ import {
   quizQuestionValidator,
   resourceValidator,
   sessionContentValidator,
+  sessionLogAnswerValidator,
+  sessionLogQuestionValidator,
   trackValidator,
 } from "./mentorPortal/validators";
 import { bufferMethodValidator } from "./taskFields";
@@ -53,19 +55,23 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_program_and_number", ["programId", "number"]),
 
-  // A team's note on a session: one per team, written by its coaches in answer
-  // to the questions the program set.
-  programSessionNotes: defineTable({
+  // The post-session log a coach submits after each session, for the program's
+  // admin to review: attendance, concerns about particular students, and so on.
+  // One per coach per session.
+  programSessionLogs: defineTable({
     programId: v.id("programs"),
     sessionId: v.id("programSessions"),
     projectId: v.id("projects"),
-    answers: v.array(logAnswerValidator),
-    savedBy: v.string(),
-    savedByName: v.string(),
-    savedAt: v.number(),
+    mentorId: v.id("mentors"),
+    answers: v.array(sessionLogAnswerValidator),
+    submittedBy: v.string(),
+    submittedByName: v.string(),
+    submittedAt: v.number(),
+    updatedAt: v.number(),
   })
-    .index("by_project_and_session", ["projectId", "sessionId"])
-    .index("by_session", ["sessionId"]),
+    .index("by_mentor_and_session", ["mentorId", "sessionId"])
+    .index("by_session", ["sessionId"])
+    .index("by_project", ["projectId"]),
 
   // A person in a program, with their role there. They may not be on a team yet:
   // Manage Users assigns them to one. Team membership itself is userToProject.
@@ -186,14 +192,14 @@ export default defineSchema({
     ),
     // How the program runs: its length and how often it meets, which decide how
     // many sessions it has (see programSessions), what it calls them, and the
-    // questions coaches answer after each one.
+    // questions coaches answer in their post-session log.
     structure: v.optional(
       v.object({
         length: v.object({ value: v.number(), unit: spanUnitValidator }),
         frequency: v.object({ value: v.number(), unit: spanUnitValidator }),
         sessionLabel: v.optional(v.string()),
         sessionsLabel: v.optional(v.string()),
-        noteQuestions: v.optional(v.array(logQuestionValidator)),
+        logQuestions: v.optional(v.array(sessionLogQuestionValidator)),
       }),
     ),
     // Set on the program created for projects that existed before programs.

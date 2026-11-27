@@ -110,3 +110,27 @@ export const sessionContentValidator = v.object({
   fileName: v.optional(v.string()),
   resources: v.optional(v.array(resourceValidator)),
 });
+
+/** A question in a program's post-session log. */
+export const sessionLogQuestionValidator = v.object({
+  id: v.string(),
+  label: v.string(),
+  kind: v.union(
+    v.literal("short_text"),
+    v.literal("long_text"),
+    v.literal("single_choice"),
+    v.literal("scale"),
+    v.literal("yes_no"),
+    v.literal("member"),
+    v.literal("members"),
+  ),
+  options: v.optional(v.array(v.string())),
+});
+
+/** An answer in a post-session log. Team-member answers also carry who. */
+export const sessionLogAnswerValidator = v.object({
+  questionId: v.string(),
+  label: v.string(),
+  value: v.string(),
+  userIds: v.optional(v.array(v.string())),
+});

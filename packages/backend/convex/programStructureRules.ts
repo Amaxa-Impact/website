@@ -18,7 +18,7 @@ export const UNIT_DAYS: Record<Unit, number> = {
   months: 30,
 };
 export const MAX_SESSIONS = 200;
-export const MAX_NOTE_QUESTIONS = 20;
+export const MAX_LOG_QUESTIONS = 20;
 const MAX_VALUE = 10_000;
 const MAX_ANSWER_LENGTH = 5000;
 
@@ -46,17 +46,47 @@ export function sessionCount(length: Span, frequency: Span): number {
   return Math.min(MAX_SESSIONS, Math.max(1, count));
 }
 
-export interface NoteQuestion {
+export type LogQuestionKind =
+  | "short_text"
+  | "long_text"
+  | "single_choice"
+  | "scale"
+  | "yes_no"
+  | "member"
+  | "members";
+
+/** A question in the post-session log a coach submits for the program's admin. */
+export interface LogQuestion {
   id: string;
   label: string;
-  kind: "short_text" | "long_text" | "single_choice" | "scale";
+  kind: LogQuestionKind;
   options?: string[] | undefined;
 }
 
-/** Tidies the questions a coach answers after each session. */
-export function cleanNoteQuestions(questions: NoteQuestion[]): NoteQuestion[] {
-  if (questions.length > MAX_NOTE_QUESTIONS) {
-    throw new ConvexError(`You can have up to ${MAX_NOTE_QUESTIONS} questions`);
+export interface TeamMember {
+  userId: string;
+  name: string;
+}
+
+export interface LogAnswerInput {
+  questionId: string;
+  value?: string | undefined;
+  userIds?: string[] | undefined;
+}
+
+export interface LogAnswer {
+  questionId: string;
+  label: string;
+  /** What was answered, in words. For team members, their names. */
+  value: string;
+  /** For team-member questions, who was chosen. */
+  userIds?: string[];
+}
+
+/** Tidies the questions a coach answers in the post-session log. */
+export function cleanLogQuestions(questions: LogQuestion[]): LogQuestion[] {
+  if (questions.length > MAX_LOG_QUESTIONS) {
+    throw new ConvexError(`You can have up to ${MAX_LOG_QUESTIONS} questions`);
   }
   const ids = new Set<string>();
   return questions.map((q) => {
@@ -83,16 +113,44 @@ export function cleanNoteQuestions(questions: NoteQuestion[]): NoteQuestion[] {
 /**
  * Checks a coach's answers against the current questions. Blank answers are
  * left out and answers to questions that no longer exist are dropped. The
- * question's text is kept with the answer so old notes still read right.
+ * question's text is kept with the answer so old logs still read right. Team
+ * member questions take the people chosen from the team (never typed names),
+ * and keep both who they are and their names.
  */
-export function cleanNoteAnswers(
-  questions: NoteQuestion[],
-  answers: { questionId: string; value: string }[],
-): { questionId: string; label: string; value: string }[] {
+export function cleanLogAnswers(
+  questions: LogQuestion[],
+  answers: LogAnswerInput[],
+  teamMembers: TeamMember[],
+): LogAnswer[] {
+  const names = new Map(teamMembers.map((m) => [m.userId, m.name]));
   return questions.flatMap((question) => {
-    const value = answers
-      .find((a) => a.questionId === question.id)
-      ?.value.trim();
+    const given = answers.find((a) => a.questionId === question.id);
+    if (question.kind === "member" || question.kind === "members") {
+      const chosen = [...new Set(given?.userIds ?? [])];
+      if (chosen.length === 0) return [];
+      if (question.kind === "member" && chosen.length > 1) {
+        throw new ConvexError(`Choose one person for "${question.label}"`);
+      }
+      const people: string[] = [];
+      for (const userId of chosen) {
+        const name = names.get(userId);
+        if (name === undefined) {
+          throw new ConvexError(
+            `"${question.label}": that person is not on your team`,
+          );
+        }
+        people.push(name);
+      }
+      return [
+        {
+          questionId: question.id,
+          label: question.label,
+          value: people.join(", "),
+          userIds: chosen,
+        },
+      ];
+    }
+    const value = given?.value?.trim();
     if (!value) return [];
     if (value.length > MAX_ANSWER_LENGTH) {
       throw new ConvexError("One of the answers is too long");
@@ -108,6 +166,9 @@ export function cleanNoteAnswers(
       !["1", "2", "3", "4", "5"].includes(value)
     ) {
       throw new ConvexError(`Choose 1 to 5 for "${question.label}"`);
+    }
+    if (question.kind === "yes_no" && !["Yes", "No"].includes(value)) {
+      throw new ConvexError(`Choose Yes or No for "${question.label}"`);
     }
     return [{ questionId: question.id, label: question.label, value }];
   });
