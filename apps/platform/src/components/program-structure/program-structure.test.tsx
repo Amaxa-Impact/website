@@ -80,7 +80,13 @@ const choose = (label: string, option: string) => {
   fireEvent.mouseMove(item);
   fireEvent.keyDown(item, { key: "Enter" });
 };
-const view = () => render(<ProgramStructure programId={programId} />);
+const view = () =>
+  render(
+    <>
+      <ProgramStructure part="structure" programId={programId} />
+      <ProgramStructure part="sessions" programId={programId} />
+    </>,
+  );
 const change = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 

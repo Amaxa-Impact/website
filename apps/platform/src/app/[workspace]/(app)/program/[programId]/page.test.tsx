@@ -8,17 +8,9 @@ const { assertAdmin } = vi.hoisted(() => ({ assertAdmin: vi.fn() }));
 vi.mock("@/lib/permissions/workspaces", () => ({
   assertWorkspaceAdminAccess: assertAdmin,
 }));
-vi.mock("@/app/[workspace]/admin/programs/[programId]/client", () => ({
-  ProgramDetailClient: ({
-    workspaceSlug,
-    programId,
-  }: {
-    workspaceSlug: string;
-    programId: string;
-  }) => (
-    <div data-testid="program">
-      {workspaceSlug}/{programId}
-    </div>
+vi.mock("./_components/program-home", () => ({
+  ProgramHome: ({ programId }: { programId: string }) => (
+    <div data-testid="program">{programId}</div>
   ),
 }));
 
@@ -35,7 +27,7 @@ describe("a program's page", () => {
       }),
     );
     expect(assertAdmin).toHaveBeenCalledWith("amaxa");
-    expect(screen.getByTestId("program").textContent).toBe("amaxa/p1");
+    expect(screen.getByTestId("program").textContent).toBe("p1");
   });
 
   it("shows nothing to anyone who is not an admin: the gate sends them away", async () => {

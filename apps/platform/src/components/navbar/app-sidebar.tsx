@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { NavUser } from "@/components/dashboard/sidebar/nav-user";
+import { SidebarCollapseButton } from "@/components/navbar/sidebar-toggle";
 import { LayoutTemplate, ShieldCheck } from "lucide-react";
 
 import {
@@ -28,15 +29,18 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <Link className="flex items-center gap-2" href="/">
-              <SidebarMenuButton tooltip="ámaxa">
-                <Logo className="text-base" />
-              </SidebarMenuButton>
-            </Link>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+          <SidebarMenu className="min-w-0 flex-1">
+            <SidebarMenuItem>
+              <Link className="flex items-center gap-2" href="/">
+                <SidebarMenuButton tooltip="ámaxa">
+                  <Logo className="text-base group-data-[collapsible=icon]:[&>span]:hidden" />
+                </SidebarMenuButton>
+              </Link>
+            </SidebarMenuItem>
+          </SidebarMenu>
+          <SidebarCollapseButton />
+        </div>
       </SidebarHeader>
 
       <SidebarContent>

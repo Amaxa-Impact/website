@@ -48,7 +48,7 @@ const expiry = new Intl.DateTimeFormat(undefined, {
 });
 
 /**
- * Manage Users for one program: everyone in it, their role, mentor type and
+ * Users of one program: everyone in it, their role, mentor type and
  * team, and who has been invited but not yet joined. It works like the
  * organization's People page, for this program only.
  */
@@ -77,9 +77,7 @@ export function ProgramUsers({
     <div className="mx-auto w-full max-w-5xl space-y-6 px-6 py-8">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Manage Users
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
           <p className="text-muted-foreground text-sm">
             People in {program.name}, their roles and teams.
           </p>

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrganizationSidebar } from "./organization-sidebar";
@@ -80,10 +80,6 @@ beforeEach(() => {
   state.programId = "p1";
   state.pathname = "/amaxa/program/p1";
   queries.clear();
-  queries.set("programs.listTeams", [
-    { projectId: "t1", name: "Orca Fundraiser" },
-    { projectId: "t2", name: "Bake Sale Fundraiser" },
-  ]);
   queries.set("projects.listForUser", [
     { _id: "t9", name: "My team", workspaceId: "ws1", role: "coach" },
     { _id: "t8", name: "Elsewhere", workspaceId: "other", role: "coach" },
@@ -91,121 +87,112 @@ beforeEach(() => {
 });
 
 describe("sidebar on a program's page", () => {
-  it("starts with a back arrow to the list of programs, not a name", () => {
-    const { container } = render(<OrganizationSidebar />);
-
+  it("keeps the back arrow and organization name at the top", () => {
+    render(<OrganizationSidebar />);
     const back = screen.getByRole("link", { name: "Back to your programs" });
     expect(back.getAttribute("href")).toBe("/");
-    expect(back.textContent).toBe("");
-    expect(container.textContent).not.toContain("ámaxa");
+    expect(back.textContent).toContain("ámaxa");
   });
 
-  it("labels the home group Program, with Home beneath it", () => {
-    render(<OrganizationSidebar />);
-    expect(screen.getByText("Program")).toBeTruthy();
-    expect(hrefOf("Home")).toBe("/amaxa/program/p1");
-  });
-
-  it("has a Training Hub for the program, right under Home", () => {
-    render(<OrganizationSidebar />);
-    expect(hrefOf("Training Hub")).toBe("/amaxa/program/p1/training");
-    const labels = screen.getAllByRole("link").map((a) => a.textContent);
-    expect(labels.indexOf("Training Hub")).toBe(labels.indexOf("Home") + 1);
-  });
-
-  it("highlights Home on the program's page, and the Training Hub on its own", () => {
-    render(<OrganizationSidebar />);
-    expect(isActive("Home")).toBe(true);
-    expect(isActive("Training Hub")).toBe(false);
-  });
-
-  it("highlights only the Training Hub when you are on it", () => {
-    state.pathname = "/amaxa/program/p1/training";
-    render(<OrganizationSidebar />);
-    expect(isActive("Training Hub")).toBe(true);
-    expect(isActive("Home")).toBe(false);
-  });
-
-  it("lists this program's teams, not the person's other teams", () => {
-    render(<OrganizationSidebar />);
-    expect(hrefOf("Orca Fundraiser")).toBe("/amaxa/team/t1");
-    expect(hrefOf("Bake Sale Fundraiser")).toBe("/amaxa/team/t2");
-    expect(screen.queryByRole("link", { name: "My team" })).toBeNull();
-  });
-
-  it("has Manage Users in the program, after the Training Hub", () => {
-    render(<OrganizationSidebar />);
-    expect(hrefOf("Manage Users")).toBe("/amaxa/program/p1/users");
-    const labels = screen.getAllByRole("link").map((a) => a.textContent);
-    expect(labels.indexOf("Manage Users")).toBe(
-      labels.indexOf("Training Hub") + 1,
-    );
-  });
-
-  it("highlights Manage Users when you are on it", () => {
-    state.pathname = "/amaxa/program/p1/users";
-    render(<OrganizationSidebar />);
-    expect(isActive("Manage Users")).toBe(true);
-    expect(isActive("Home")).toBe(false);
-  });
-
-  it("no longer has the organization's pages or Super admin here: they live on the admin home", () => {
-    state.isSuperAdmin = true;
+  it("has exactly Home, Program Setup, Users and Teams, with no group heading", () => {
     const { container } = render(<OrganizationSidebar />);
-    expect(container.textContent).not.toContain("Super admin");
-    expect(container.textContent).not.toContain("Organization");
+    const labels = screen
+      .getAllByRole("link")
+      .map((a) => a.textContent)
+      .filter((label) => label !== "ámaxa");
+    expect(labels).toEqual(["Home", "Program Setup", "Users", "Teams"]);
+    expect(container.textContent).not.toContain("Program Setup Program");
+    expect(screen.queryByText("Program")).toBeNull();
+  });
+
+  it("links each item to its page in the program", () => {
+    render(<OrganizationSidebar />);
+    expect(hrefOf("Home")).toBe("/amaxa/program/p1");
+    expect(hrefOf("Program Setup")).toBe("/amaxa/program/p1/setup");
+    expect(hrefOf("Users")).toBe("/amaxa/program/p1/users");
+    expect(hrefOf("Teams")).toBe("/amaxa/program/p1/teams");
+  });
+
+  it.each([
+    ["/amaxa/program/p1", "Home"],
+    ["/amaxa/program/p1/setup/structure", "Program Setup"],
+    ["/amaxa/program/p1/setup/training", "Program Setup"],
+    ["/amaxa/program/p1/users", "Users"],
+    ["/amaxa/program/p1/teams", "Teams"],
+  ])("highlights only the page you are on (%s)", (path, label) => {
+    state.pathname = path;
+    render(<OrganizationSidebar />);
+    expect(isActive(label)).toBe(true);
+    for (const other of ["Home", "Program Setup", "Users", "Teams"]) {
+      if (other !== label) expect(isActive(other)).toBe(false);
+    }
+  });
+
+  it("does not list individual teams, or the organization's pages or Super admin", () => {
+    state.isSuperAdmin = true;
+    render(<OrganizationSidebar />);
     for (const name of [
-      "All programs",
+      "Orca Fundraiser",
+      "My team",
+      "Your Programs",
       "People",
-      "Templates",
       "Settings",
       "All organizations",
-      "Applications",
     ]) {
       expect(screen.queryByRole("link", { name })).toBeNull();
     }
   });
-
-  it("says No teams for an empty program", () => {
-    queries.set("programs.listTeams", []);
-    render(<OrganizationSidebar />);
-    expect(screen.getByText("No teams")).toBeTruthy();
-  });
 });
 
-describe("sidebar on the admin home (the organization's own pages)", () => {
+describe("sidebar on the organization's own pages (admin)", () => {
   beforeEach(() => {
     state.programId = undefined;
     state.userRole = "admin";
-    state.pathname = "/amaxa/admin/programs";
+    state.pathname = "/amaxa";
   });
 
-  it("has Programs, People, Templates and Settings under Organization", () => {
+  it("has Home, Your Programs, People and Settings, in that order", () => {
     render(<OrganizationSidebar />);
-    expect(screen.getByText("Organization")).toBeTruthy();
-    expect(hrefOf("Programs")).toBe("/amaxa/admin/programs");
+    expect(hrefOf("Home")).toBe("/amaxa");
+    expect(hrefOf("Your Programs")).toBe("/amaxa/admin/programs");
     expect(hrefOf("People")).toBe("/amaxa/admin/users");
-    expect(hrefOf("Templates")).toBe("/amaxa/admin/templates");
     expect(hrefOf("Settings")).toBe("/amaxa/admin/settings");
+    const labels = screen.getAllByRole("link").map((a) => a.textContent);
+    const home = labels.indexOf("Home");
+    expect(labels.slice(home, home + 4)).toEqual([
+      "Home",
+      "Your Programs",
+      "People",
+      "Settings",
+    ]);
   });
 
-  it("has no Teams group or Home here", () => {
+  it("has no Organization heading", () => {
+    const { container } = render(<OrganizationSidebar />);
+    expect(container.textContent).not.toContain("Organization");
+  });
+
+  it("has no Templates link, even for super admins", () => {
+    state.isSuperAdmin = true;
+    render(<OrganizationSidebar />);
+    expect(screen.queryByRole("link", { name: "Templates" })).toBeNull();
+  });
+
+  it("has no Teams group", () => {
     const { container } = render(<OrganizationSidebar />);
     expect(container.textContent).not.toContain("Teams");
-    expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
   });
 
   it.each([
-    ["/amaxa/admin/programs", "Programs"],
-    ["/amaxa/admin/programs/p1", "Programs"],
-    ["/amaxa/admin/users", "People"],
-    ["/amaxa/admin/templates/t1", "Templates"],
+    ["/amaxa", "Home"],
+    ["/amaxa/admin/programs", "Your Programs"],
+    ["/amaxa/admin/programs/p1", "Your Programs"],
     ["/amaxa/admin/settings", "Settings"],
   ])("highlights the page you are on (%s)", (path, label) => {
     state.pathname = path;
     render(<OrganizationSidebar />);
     expect(isActive(label)).toBe(true);
-    for (const other of ["Programs", "People", "Templates", "Settings"]) {
+    for (const other of ["Home", "Your Programs", "Settings"]) {
       if (other !== label) expect(isActive(other)).toBe(false);
     }
   });
@@ -219,54 +206,27 @@ describe("sidebar on the admin home (the organization's own pages)", () => {
     render(<OrganizationSidebar />);
     expect(screen.getByText("Super admin")).toBeTruthy();
     expect(hrefOf("All organizations")).toBe("/workspaces");
-    expect(hrefOf("Applications")).toBe("/applications");
-  });
-
-  it("the back arrow goes to the organizations list for super admins, and to the programs for everyone else", () => {
-    render(<OrganizationSidebar />);
-    expect(
-      screen
-        .getByRole("link", { name: "Back to your programs" })
-        .getAttribute("href"),
-    ).toBe("/");
-    cleanup();
-    state.isSuperAdmin = true;
-    render(<OrganizationSidebar />);
-    expect(
-      screen
-        .getByRole("link", { name: "Back to your programs" })
-        .getAttribute("href"),
-    ).toBe("/workspaces");
   });
 });
 
-describe("sidebar on an organization's page (for people who are only on teams)", () => {
+describe("sidebar for people who are only on teams", () => {
   beforeEach(() => {
     state.programId = undefined;
     state.userRole = "member";
     state.pathname = "/amaxa";
   });
 
-  it("labels the group Organization and lists only the person's own teams", () => {
+  it("has Home and Your Programs, and no Settings or admin links", () => {
     render(<OrganizationSidebar />);
-    expect(screen.getByText("Organization")).toBeTruthy();
     expect(hrefOf("Home")).toBe("/amaxa");
-    expect(hrefOf("My team")).toBe("/amaxa/team/t9");
-    expect(screen.queryByRole("link", { name: "Elsewhere" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Orca Fundraiser" })).toBeNull();
+    expect(hrefOf("Your Programs")).toBe("/amaxa/programs");
+    for (const name of ["Settings", "People", "Templates"]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
   });
 
   it("has no Training Hub outside a program", () => {
     render(<OrganizationSidebar />);
     expect(screen.queryByRole("link", { name: "Training Hub" })).toBeNull();
-  });
-
-  it("still starts with the back arrow", () => {
-    render(<OrganizationSidebar />);
-    expect(
-      screen
-        .getByRole("link", { name: "Back to your programs" })
-        .getAttribute("href"),
-    ).toBe("/");
   });
 });

@@ -5,11 +5,11 @@ import { assertWorkspaceAdminAccess } from "@/lib/permissions/workspaces";
 import type { Id } from "@amaxa/backend/_generated/dataModel";
 
 export const metadata: Metadata = {
-  title: "Manage Users",
+  title: "Users",
   description: "The people in a program: roles, mentor types and teams",
 };
 
-/** Manage Users for a program. For organization admins, like the program page. */
+/** Users for a program. For organization admins, like the program page. */
 export default async function ManageUsersPage({
   params,
 }: {

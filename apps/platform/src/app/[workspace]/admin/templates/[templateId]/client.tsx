@@ -155,7 +155,10 @@ export function WorkspaceTemplateEditorClient({
             <Input
               id="workspace-template-name"
               onChange={(event) =>
-                setState((current) => ({ ...current, name: event.target.value }))
+                setState((current) => ({
+                  ...current,
+                  name: event.target.value,
+                }))
               }
               value={name}
             />

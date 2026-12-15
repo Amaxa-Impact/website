@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { requireSiteAdmin } from "@/lib/auth/dal";
 
 import { WorkspaceSettingsClient } from "./client";
 
@@ -8,8 +7,6 @@ export const metadata: Metadata = {
   description: "Manage organization settings",
 };
 
-export default async function WorkspaceSettingsPage() {
-  await requireSiteAdmin();
-
+export default function WorkspaceSettingsPage() {
   return <WorkspaceSettingsClient />;
 }

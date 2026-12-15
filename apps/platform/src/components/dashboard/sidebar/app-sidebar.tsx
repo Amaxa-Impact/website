@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { SidebarCollapseButton } from "@/components/navbar/sidebar-toggle";
 import { useTeamSettings } from "@/components/teams/use-team-settings";
 import { useWorkspace } from "@/components/workspace/context";
 import { useQuery } from "convex/react";
@@ -67,14 +68,17 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <Link
-          aria-label="ámaxa home"
-          className="flex h-10 items-center px-2"
-          href="/"
-        >
-          {/* Just the mark when the sidebar is collapsed to icons. */}
-          <Logo className="text-base group-data-[collapsible=icon]:[&>span]:hidden" />
-        </Link>
+        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+          <Link
+            aria-label="ámaxa home"
+            className="flex h-10 min-w-0 flex-1 items-center px-2"
+            href="/"
+          >
+            {/* Just the mark when the sidebar is collapsed to icons. */}
+            <Logo className="text-base group-data-[collapsible=icon]:[&>span]:hidden" />
+          </Link>
+          <SidebarCollapseButton />
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <NavProjects label="My team" projects={links} />

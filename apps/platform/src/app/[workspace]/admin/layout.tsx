@@ -1,13 +1,13 @@
+import { MobileSidebarTrigger } from "@/components/navbar/sidebar-toggle";
 import { assertWorkspaceAdminAccess } from "@/lib/permissions/workspaces";
 
 import { SidebarInset, SidebarProvider } from "@amaxa/ui/sidebar";
 
-import { OrganizationNavbar } from "../(app)/_components/organization-navbar";
 import { OrganizationSidebar } from "../(app)/_components/organization-sidebar";
 
 /**
  * The admin home: the organization's own pages (programs, people, templates,
- * settings), with the same sidebar and top bar as a program's pages.
+ * settings), with the same sidebar as a program's pages.
  */
 export default async function AdminLayout({
   children,
@@ -23,7 +23,7 @@ export default async function AdminLayout({
     <SidebarProvider>
       <OrganizationSidebar />
       <SidebarInset>
-        <OrganizationNavbar />
+        <MobileSidebarTrigger />
         <main>{children}</main>
       </SidebarInset>
     </SidebarProvider>

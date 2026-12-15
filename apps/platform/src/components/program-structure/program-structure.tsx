@@ -32,6 +32,13 @@ import { ContentFields } from "./content-fields";
 type Unit = "days" | "weeks" | "months";
 type Session = Doc<"programSessions"> & { logCount: number };
 
+/**
+ * Which half of the program's structure to show: "structure" is the length,
+ * frequency, naming and post-session log; "sessions" is the list of sessions
+ * and what is in each.
+ */
+export type StructurePart = "structure" | "sessions";
+
 const UNITS = [
   { value: "days", label: "days" },
   { value: "weeks", label: "weeks" },
@@ -319,10 +326,12 @@ function LogQuestions({
  * and the questions in the log coaches submit after each one.
  */
 function StructureBody({
+  part,
   programId,
   structure,
   sessions,
 }: {
+  part: StructurePart;
   programId: Id<"programs">;
   structure: Doc<"programs">["structure"] | null;
   sessions: Session[];
@@ -395,84 +404,100 @@ function StructureBody({
   const current = sessions.find((s) => s._id === editing);
 
   return (
-    <section aria-labelledby="program-structure" className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold" id="program-structure">
-          Program Structure
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          How long the program runs and how often it meets. This makes the list
-          of {plural.toLowerCase()}.
-        </p>
-      </div>
-
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-6">
-            <SpanInput
-              label="Length of program"
-              onChange={(value, unit) => setLength({ value, unit })}
-              unit={length.unit}
-              value={length.value}
-            />
-            <SpanInput
-              label="How often it meets"
-              onChange={(value, unit) => setFrequency({ value, unit })}
-              prefix="Every"
-              unit={frequency.unit}
-              value={frequency.value}
-            />
-          </div>
-          <div className="flex flex-wrap gap-6">
-            <div className="space-y-1.5">
-              <Label htmlFor="structure-singular">One session is called</Label>
-              <Input
-                className="w-40"
-                id="structure-singular"
-                onChange={(e) => setSingular(e.target.value)}
-                value={singular}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="structure-plural">Many are called</Label>
-              <Input
-                className="w-40"
-                id="structure-plural"
-                onChange={(e) => setPlural(e.target.value)}
-                value={plural}
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm" role="status">
-              {!valid
-                ? "Enter whole numbers of 1 or more."
-                : preview
-                  ? `That makes ${preview.count} ${(preview.count === 1 ? singular : plural).toLowerCase()}${
-                      preview.removing > 0
-                        ? `, removing ${preview.removing}${
-                            preview.removingWithContent > 0
-                              ? ` (${preview.removingWithContent} with content)`
-                              : ""
-                          }`
-                        : ""
-                    }.`
-                  : ""}
+    <section
+      aria-label={
+        part === "structure" ? "Program structure" : "Session content"
+      }
+      className="space-y-4"
+    >
+      {part === "structure" && (
+        <>
+          <div>
+            <h2 className="text-lg font-semibold">Program Structure</h2>
+            <p className="text-muted-foreground text-sm">
+              How long the program runs and how often it meets. This makes the
+              list of {plural.toLowerCase()}.
             </p>
-            <Button
-              disabled={!valid || !preview}
-              onClick={onSave}
-              type="button"
-            >
-              {structure
-                ? `Update ${plural.toLowerCase()}`
-                : `Create ${plural.toLowerCase()}`}
-            </Button>
           </div>
-        </CardContent>
-      </Card>
 
-      {structure && (
+          <Card>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-6">
+                <SpanInput
+                  label="Length of program"
+                  onChange={(value, unit) => setLength({ value, unit })}
+                  unit={length.unit}
+                  value={length.value}
+                />
+                <SpanInput
+                  label="How often it meets"
+                  onChange={(value, unit) => setFrequency({ value, unit })}
+                  prefix="Every"
+                  unit={frequency.unit}
+                  value={frequency.value}
+                />
+              </div>
+              <div className="flex flex-wrap gap-6">
+                <div className="space-y-1.5">
+                  <Label htmlFor="structure-singular">
+                    One session is called
+                  </Label>
+                  <Input
+                    className="w-40"
+                    id="structure-singular"
+                    onChange={(e) => setSingular(e.target.value)}
+                    value={singular}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="structure-plural">Many are called</Label>
+                  <Input
+                    className="w-40"
+                    id="structure-plural"
+                    onChange={(e) => setPlural(e.target.value)}
+                    value={plural}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm" role="status">
+                  {!valid
+                    ? "Enter whole numbers of 1 or more."
+                    : preview
+                      ? `That makes ${preview.count} ${(preview.count === 1 ? singular : plural).toLowerCase()}${
+                          preview.removing > 0
+                            ? `, removing ${preview.removing}${
+                                preview.removingWithContent > 0
+                                  ? ` (${preview.removingWithContent} with content)`
+                                  : ""
+                              }`
+                            : ""
+                        }.`
+                      : ""}
+                </p>
+                <Button
+                  disabled={!valid || !preview}
+                  onClick={onSave}
+                  type="button"
+                >
+                  {structure
+                    ? `Update ${plural.toLowerCase()}`
+                    : `Create ${plural.toLowerCase()}`}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
+
+      {part === "sessions" && !structure && (
+        <EmptyState>
+          Set up the program structure first, then its {plural.toLowerCase()}{" "}
+          appear here.
+        </EmptyState>
+      )}
+
+      {part === "sessions" && structure && (
         <>
           {current ? (
             <SessionEditor
@@ -525,6 +550,11 @@ function StructureBody({
               )}
             </ol>
           )}
+        </>
+      )}
+
+      {part === "structure" && structure && (
+        <>
           <LogQuestions
             initial={questionsToForm(structure.logQuestions)}
             key={JSON.stringify(structure.logQuestions ?? [])}
@@ -541,11 +571,18 @@ function StructureBody({
  * sessions that makes, what is in each (for coaches only, and for everyone),
  * and the questions in the log coaches submit after each one.
  */
-export function ProgramStructure({ programId }: { programId: Id<"programs"> }) {
+export function ProgramStructure({
+  part,
+  programId,
+}: {
+  part: StructurePart;
+  programId: Id<"programs">;
+}) {
   const data = useQuery(api.programStructure.get, { programId });
   if (!data) return <Skeleton className="h-48 w-full" />;
   return (
     <StructureBody
+      part={part}
       // Start again from what is saved whenever it changes.
       key={JSON.stringify(data.structure)}
       programId={programId}

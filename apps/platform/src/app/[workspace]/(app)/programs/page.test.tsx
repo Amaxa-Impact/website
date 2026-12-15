@@ -70,10 +70,11 @@ describe("an organization's own page", () => {
     expect(replace).toHaveBeenCalledWith("/amaxa/admin/programs");
   });
 
-  it("sends someone on a single team straight to it", () => {
+  it("lists a single team too, rather than redirecting", () => {
     queries.set("projects.listForUser", [team("t1", "Orca Fundraiser")]);
     render(<Page />);
-    expect(replace).toHaveBeenCalledWith("/amaxa/team/t1");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /Orca Fundraiser/ })).toBeTruthy();
   });
 
   it("lets someone on several teams choose, listing only this organization's", () => {

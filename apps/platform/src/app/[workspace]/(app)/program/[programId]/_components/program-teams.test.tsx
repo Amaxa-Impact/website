@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Id } from "@amaxa/backend/_generated/dataModel";
 
-import { ProgramDetailClient } from "./client";
+import { ProgramTeams } from "./program-teams";
 
 const { queries, mutations, toast, confirmDialog } = vi.hoisted(() => ({
   queries: new Map<string, unknown>(),
@@ -132,27 +132,25 @@ vi.mock("@/components/templates/template-selector", () => ({
     <div data-testid="template">{value}</div>
   ),
 }));
-vi.mock("@/components/program-structure/program-structure", () => ({
-  ProgramStructure: ({ programId }: { programId: string }) => (
-    <section aria-label="structure">Program Structure for {programId}</section>
-  ),
-}));
-vi.mock("../_components/team-people-dialog", () => ({
-  TeamPeopleDialog: ({
-    team,
-    staffing,
-    labels,
-  }: {
-    team: { name: string } | null;
-    staffing?: { coachesNeeded: number };
-    labels?: { coachLabel: string };
-  }) =>
-    team ? (
-      <div data-testid="people-dialog">
-        {team.name}:{staffing?.coachesNeeded}:{labels?.coachLabel}
-      </div>
-    ) : null,
-}));
+vi.mock(
+  "@/app/[workspace]/admin/programs/_components/team-people-dialog",
+  () => ({
+    TeamPeopleDialog: ({
+      team,
+      staffing,
+      labels,
+    }: {
+      team: { name: string } | null;
+      staffing?: { coachesNeeded: number };
+      labels?: { coachLabel: string };
+    }) =>
+      team ? (
+        <div data-testid="people-dialog">
+          {team.name}:{staffing?.coachesNeeded}:{labels?.coachLabel}
+        </div>
+      ) : null,
+  }),
+);
 
 const programId = "p1" as Id<"programs">;
 
@@ -186,7 +184,7 @@ const team = (over: Record<string, unknown> = {}) => ({
 });
 
 const renderPage = () =>
-  render(<ProgramDetailClient workspaceSlug="naamal" programId={programId} />);
+  render(<ProgramTeams workspaceSlug="naamal" programId={programId} />);
 
 beforeEach(() => {
   queries.clear();
@@ -213,30 +211,17 @@ beforeEach(() => {
   ]);
 });
 
-describe("ProgramDetailClient", () => {
-  it("has the Program Structure section under the list of teams", () => {
-    renderPage();
-    const structure = screen.getByText(/Program Structure for/);
-    const teamRow = screen.getByRole("link", { name: "Team Orca" });
-    expect(
-      teamRow.compareDocumentPosition(structure) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
+describe("ProgramTeams", () => {
   it("shows the program and its teams with coach and member counts", () => {
     renderPage();
 
-    expect(screen.getByRole("heading", { name: "AWS training" })).toBeTruthy();
-    expect(screen.getByText(/Spring cohort/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Teams" })).toBeTruthy();
+    expect(screen.getByText(/The teams in AWS training/)).toBeTruthy();
     const link = screen.getByRole("link", { name: "Team Orca" });
     expect(link.getAttribute("href")).toBe("/naamal/team/t1");
     const row = link.closest("tr");
     expect(row?.textContent).toContain("1");
     expect(row?.textContent).toContain("3");
-    expect(
-      screen.getByRole("link", { name: /All programs/ }).getAttribute("href"),
-    ).toBe("/naamal/admin/programs");
   });
 
   it("waits for the program, and for its teams", () => {
@@ -304,13 +289,6 @@ describe("ProgramDetailClient", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /New team/ }));
     expect(screen.getByText(/at least one coach and two members/)).toBeTruthy();
-  });
-
-  it("opens the program's settings", () => {
-    renderPage();
-    expect(screen.queryByText("Program settings")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(screen.getByText("Program settings")).toBeTruthy();
   });
 
   it("flags a team that is short of people, and says what it needs", () => {
@@ -386,7 +364,7 @@ describe("ProgramDetailClient", () => {
     queries.set("programs.get", summary({ status: "archived" }));
     renderPage();
     expect(screen.queryByRole("button", { name: /New team/ })).toBeNull();
-    expect(screen.getAllByText("Archived").length).toBeGreaterThan(0);
+    queries.set("programs.listTeams", []);
   });
 
   it("opens the people dialog for the chosen team", () => {

@@ -27,11 +27,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@amaxa/ui/card";
 import { Field, FieldContent, FieldError, FieldLabel } from "@amaxa/ui/field";
 import { Input } from "@amaxa/ui/input";
 
+import { useAuthContext } from "~/lib/auth/auth-context";
 import { AdminContainer } from "../_components/admin-container";
 
 export function WorkspaceSettingsClient() {
   const { workspace } = useWorkspace();
   const router = useRouter();
+  const { isAdmin: isSuperAdmin } = useAuthContext();
 
   return (
     <AdminContainer
@@ -39,10 +41,12 @@ export function WorkspaceSettingsClient() {
       description={`Configure ${workspace.name} organization settings`}
     >
       <WorkspaceNameForm workspace={workspace} />
-      <DangerZone
-        workspaceId={workspace.id}
-        onDeleted={() => router.push("/workspaces")}
-      />
+      {isSuperAdmin && (
+        <DangerZone
+          workspaceId={workspace.id}
+          onDeleted={() => router.push("/workspaces")}
+        />
+      )}
     </AdminContainer>
   );
 }
